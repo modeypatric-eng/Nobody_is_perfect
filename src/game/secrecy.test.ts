@@ -28,7 +28,7 @@ describe("Die Wahrheit bleibt geheim", () => {
         if (q.category !== "wahrfalsch") {
           expect(toPublicState(s).round!.truth).toBeNull();
         }
-        // Beim Tippen liest die Showmasterin alle Antworten vor, die Wahrheit unmarkiert dazwischen.
+        // Beim Tippen liest der Showmaster alle Antworten vor, die Wahrheit unmarkiert dazwischen.
         if (s.phase !== "guessing") expect(narrate(s).speech).not.toContain(q.answer);
         for (const p of s.players) {
           const priv = toPrivateState(s, p.id);

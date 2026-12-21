@@ -1,32 +1,137 @@
 /**
- * Gerätestimme (Web Speech API). Test und Reserve; in Etappe 3 kommt ElevenLabs dazu.
- * Der Anbieter bleibt austauschbar: Die Oberfläche ruft nur speak() und stop() auf.
+ * Stimme des Showmasters. Zuerst ElevenLabs („Kalle“) über die Supabase-Funktion „stimme“,
+ * die jeden Satz einmal erzeugt und speichert. Klappt das nicht (kein Netz, kein Guthaben),
+ * spricht die Gerätestimme (Web Speech API). Die Oberfläche ruft nur speak() und stop() auf.
  */
+import { SUPABASE_KEY, SUPABASE_URL, VOICE } from "./config";
+
+const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/stimme`;
+const REQUEST_TIMEOUT_MS = 8000;
 
 export function speechAvailable(): boolean {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
+  return typeof window !== "undefined" && ("speechSynthesis" in window || "Audio" in window);
 }
+
+/** Teilt in Sätze, damit feste Sprüche einzeln gespeichert und wiederverwendet werden. */
+export function splitSentences(text: string): string[] {
+  const parts = text.replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]+["“”«»]?|[^.!?…]+$/g) ?? [];
+  const out: string[] = [];
+  let pending = "";
+  for (const raw of parts) {
+    const s = `${pending}${raw.trim()}`;
+    if (!raw.trim()) continue;
+    // Sehr kurze Stücke („1.“) mit dem nächsten Satz zusammen sprechen.
+    if (raw.trim().length < 4) {
+      pending = `${s} `;
+      continue;
+    }
+    pending = "";
+    out.push(s.length > 380 ? s.slice(0, 380) : s);
+  }
+  if (pending.trim()) out.push(pending.trim());
+  return out;
+}
+
+// ---------------------------------------------------------------- Gerätestimme
 
 function germanVoice(): SpeechSynthesisVoice | undefined {
   const voices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("de"));
-  // Weibliche, natürlich klingende Stimmen bevorzugen, wenn das Gerät sie anbietet.
-  const preferred = ["Anna", "Petra", "Helena", "Katja", "Marlene", "Vicki", "Google Deutsch"];
+  // Männliche Stimmen bevorzugen, passend zum Showmaster.
+  const preferred = ["Markus", "Yannick", "Conrad", "Killian", "Stefan", "Google Deutsch"];
   return voices.find((v) => preferred.some((p) => v.name.includes(p))) ?? voices[0];
 }
 
+function deviceSpeak(text: string): Promise<void> {
+  return new Promise((resolve) => {
+    if (!("speechSynthesis" in window) || !text.trim()) return resolve();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "de-DE";
+    const voice = germanVoice();
+    if (voice) utterance.voice = voice;
+    utterance.onend = () => resolve();
+    utterance.onerror = () => resolve();
+    window.speechSynthesis.speak(utterance);
+  });
+}
+
+// ---------------------------------------------------------------- ElevenLabs
+
+/** Merkt sich Adressen bereits erzeugter Sätze für diesen Abend. */
+const urlCache = new Map<string, Promise<string | null>>();
+/** Nach einem harten Fehler (z. B. Guthaben alle) für diesen Abend nur noch Gerätestimme. */
+let elevenDisabled = false;
+
+function fetchUrl(sentence: string): Promise<string | null> {
+  const cached = urlCache.get(sentence);
+  if (cached) return cached;
+  const promise = (async () => {
+    if (elevenDisabled) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(FUNCTION_URL, {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ text: sentence, voice: VOICE }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        // Nicht eingerichtet oder ElevenLabs lehnt ab: heute nicht mehr versuchen.
+        if (res.status === 503 || res.status === 502 || res.status === 401) elevenDisabled = true;
+        return null;
+      }
+      const data = (await res.json()) as { url?: string };
+      return data.url ?? null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  urlCache.set(sentence, promise);
+  // Fehlschläge nicht dauerhaft merken.
+  promise.then((url) => url || urlCache.delete(sentence));
+  return promise;
+}
+
+let current: HTMLAudioElement | null = null;
+let generation = 0;
+
+function playUrl(url: string, isCurrent: () => boolean): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!isCurrent()) return resolve(true);
+    const audio = new Audio(url);
+    current = audio;
+    audio.onended = () => resolve(true);
+    audio.onerror = () => resolve(false);
+    audio.play().catch(() => resolve(false));
+  });
+}
+
 export function speak(text: string): void {
-  if (!speechAvailable() || !text.trim()) return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "de-DE";
-  const voice = germanVoice();
-  if (voice) utterance.voice = voice;
-  utterance.rate = 1.0;
-  utterance.pitch = 1.05;
-  synth.speak(utterance);
+  if (typeof window === "undefined" || !text.trim()) return;
+  stopSpeaking();
+  const myGeneration = ++generation;
+  const isCurrent = () => generation === myGeneration;
+  const sentences = splitSentences(text);
+  // Alle Sätze gleichzeitig anfragen, dann der Reihe nach abspielen.
+  const urls = sentences.map(fetchUrl);
+  void (async () => {
+    for (let i = 0; i < sentences.length; i++) {
+      if (!isCurrent()) return;
+      const url = await urls[i];
+      if (!isCurrent()) return;
+      const ok = url ? await playUrl(url, isCurrent) : false;
+      if (!ok && isCurrent()) await deviceSpeak(sentences[i]);
+    }
+  })();
 }
 
 export function stopSpeaking(): void {
-  if (speechAvailable()) window.speechSynthesis.cancel();
+  generation++;
+  if (current) {
+    current.pause();
+    current = null;
+  }
+  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
 }

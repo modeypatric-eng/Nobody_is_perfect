@@ -8,7 +8,7 @@ import type { GameState } from "./types";
 export interface Narration {
   /** Ändert sich mit jedem neuen Auftritt. */
   key: string;
-  /** Spruch der Showmasterin (wird angezeigt und gesprochen). */
+  /** Spruch des Showmasters (wird angezeigt und gesprochen). */
   showmaster: string;
   /** Vorgelesener Text (Frage, Antworten). Leer, wenn ein Mensch vorliest. */
   read: string;

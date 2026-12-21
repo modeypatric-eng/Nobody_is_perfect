@@ -206,7 +206,7 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
             <legend className="mb-2 text-sm text-white/60">Wer liest vor?</legend>
             <div className="flex gap-2">
               <Toggle active={readerMode === "computer"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "computer" } })}>
-                Die Showmasterin
+                Der Showmaster
               </Toggle>
               <Toggle active={readerMode === "mensch"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "mensch" } })}>
                 Ein Mensch (reihum)

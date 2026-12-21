@@ -1,5 +1,5 @@
 /**
- * Feste Sprüche der Showmasterin. Sie siezt, ist überschwänglich,
+ * Feste Sprüche des Showmasters. Er siezt, ist überschwänglich,
  * verrät nie die Lösung vor der Auflösung und spottet über Antworten, nicht über Menschen.
  * {name} wird ersetzt.
  */

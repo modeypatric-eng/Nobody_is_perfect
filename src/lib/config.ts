@@ -7,3 +7,6 @@ export const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY ?? "sb_publisha
 
 /** "lokal" = nur Tabs im selben Browser (zum Entwickeln ohne Netz). */
 export const TRANSPORT = process.env.NEXT_PUBLIC_TRANSPORT === "lokal" ? "lokal" : "supabase";
+
+/** Stimme des Showmasters bei ElevenLabs: "kalle" (braucht Abo), "adam" oder "george" (kostenlos). */
+export const VOICE = process.env.NEXT_PUBLIC_VOICE ?? "george";

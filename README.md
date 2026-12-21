@@ -1,6 +1,6 @@
 # Nobody is Perfect – Familien-Bluffspiel
 
-Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf ihrem Handy oder Tablet, ohne Installation und ohne Konto. Eine Showmasterin (der Computer) führt durch den Abend.
+Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf ihrem Handy oder Tablet, ohne Installation und ohne Konto. Ein Showmaster (der Computer) führt durch den Abend.
 
 „Nobody is Perfect“ ist ein Spiel von Ravensburger. Diese App bleibt privat und verwendet keine Originalkarten oder Markenelemente.
 
@@ -10,8 +10,8 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Kompletter Spielablauf: Frage → Bluffen (90 s) → Tippen (45 s) → Nachprüfen → Auflösung → Punktestand → Finale
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
 - 10 Probefragen aus dem Konzept plus 3 Wahr/Falsch-Testkarten
-- Gerätestimme (Web Speech API) mit festen Sprüchen der Showmasterin
-- Vorlesen wahlweise durch die Showmasterin oder reihum durch einen Menschen
+- Gerätestimme (Web Speech API) mit festen Sprüchen des Showmasters
+- Vorlesen wahlweise durch den Showmaster oder reihum durch einen Menschen
 
 ## Stand: Etappe 2 (echte Handys)
 
