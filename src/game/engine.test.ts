@@ -339,3 +339,22 @@ describe("Unsinn aussortieren", () => {
     expect(s.scores).toEqual({ p1: 0, p2: 0, p3: 0, p4: 0 });
   });
 });
+
+describe("Punktestand", () => {
+  it("kommt nach dem Aufdecken der Wahrheit von selbst", () => {
+    let s = startWith("w-goldfisch");
+    s = apply(
+      s,
+      { type: "guess", playerId: "p1", optionId: "falsch" },
+      { type: "guess", playerId: "p2", optionId: "wahr" },
+      { type: "guess", playerId: "p3", optionId: "falsch" },
+      { type: "guess", playerId: "p4", optionId: "falsch" },
+      { type: "tick", now: NOW },
+    );
+    expect(s.phase).toBe("reveal");
+    s = reduce(s, { type: "tick", now: NOW + 5000 });
+    expect(s.phase).toBe("reveal");
+    s = reduce(s, { type: "tick", now: NOW + 10_000 });
+    expect(s.phase).toBe("scores");
+  });
+});

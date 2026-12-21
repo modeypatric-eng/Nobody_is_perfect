@@ -113,7 +113,9 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
       const top = leaders(state.scores);
       let text = "Der Zwischenstand.";
       if (result && result.leadersAfter.length === 1 && result.leadersAfter.join() !== result.leadersBefore.join()) {
-        text = phrase("leaderChange", base, name(result.leadersAfter[0]));
+        // Ohne bisherige Spitze gibt es keinen Führungswechsel, nur einen ersten Vorsprung.
+        const key = result.leadersBefore.length === 0 ? "firstLeader" : "leaderChange";
+        text = phrase(key, base, name(result.leadersAfter[0]));
       }
       if (isLast && top.length > 1 && state.tiebreakPool.length > 0) text += ` ${phrase("tiebreak", base)}`;
       return { key: base, showmaster: text, read: "" };

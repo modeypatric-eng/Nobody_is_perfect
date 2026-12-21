@@ -41,6 +41,7 @@ export const PHRASES = {
     "Niemand lag richtig. Die Wahrheit sitzt allein in der Ecke.",
     "Kein einziger Treffer! Die Wahrheit ist beleidigt.",
   ],
+  firstLeader: ["{name} legt vor! Der Rest hat noch alle Chancen.", "Die ersten Punkte sind verteilt, vorne liegt {name}."],
   leaderChange: [
     "Wir haben eine neue Spitze: {name}!",
     "Führungswechsel! {name} übernimmt. Bitte nicht übermütig werden.",

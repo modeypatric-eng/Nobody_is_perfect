@@ -24,6 +24,9 @@ export const DEFAULT_SETTINGS: Settings = {
   guessSeconds: 45,
 };
 
+/** So lange bleibt die aufgedeckte Wahrheit stehen, dann kommt der Punktestand von selbst. */
+export const AUTO_SCORES_SECONDS = 10;
+
 export const POINTS = {
   correctGuess: 2,
   perFooled: 3,
@@ -204,7 +207,7 @@ function goGuessing(state: GameState, now: number): GameState {
   };
 }
 
-function goReveal(state: GameState): GameState {
+function goReveal(state: GameState, now: number): GameState {
   const round = state.round!;
   const tf = isTrueFalse(getQuestion(round.questionId));
   if (tf) {
@@ -212,7 +215,7 @@ function goReveal(state: GameState): GameState {
     return {
       ...state,
       phase: "reveal",
-      round: { ...round, deadline: null, revealOrder: [truth.id], revealStep: 0 },
+      round: { ...round, deadline: now + AUTO_SCORES_SECONDS * 1000, revealOrder: [truth.id], revealStep: 0 },
     };
   }
   return { ...state, phase: "reveal", round: { ...round, deadline: null, revealStep: -1 } };
@@ -448,7 +451,9 @@ export function reduce(state: GameState, action: Action): GameState {
       if (!round) return state;
       const timeUp = round.deadline !== null && action.now >= round.deadline;
       if (state.phase === "bluffing" && (timeUp || allBluffed(state))) return goGuessing(state, action.now);
-      if (state.phase === "guessing" && (timeUp || allVoted(state))) return goReveal(state);
+      if (state.phase === "guessing" && (timeUp || allVoted(state))) return goReveal(state, action.now);
+      // Nach dem Aufdecken der Wahrheit kommt der Punktestand automatisch auf alle Geräte.
+      if (state.phase === "reveal" && round.revealStep >= 0 && timeUp) return finishRound(state);
       return state;
     }
 
@@ -458,14 +463,19 @@ export function reduce(state: GameState, action: Action): GameState {
         case "bluffing":
           return goGuessing(state, action.now);
         case "guessing":
-          return goReveal(state);
+          return goReveal(state, action.now);
         case "reveal": {
           if (!round) return state;
           if (round.revealStep === -1) {
-            return { ...state, round: { ...round, revealOrder: computeRevealOrder(round), revealStep: 0 } };
+            const revealOrder = computeRevealOrder(round);
+            const deadline = revealOrder.length === 1 ? action.now + AUTO_SCORES_SECONDS * 1000 : null;
+            return { ...state, round: { ...round, revealOrder, revealStep: 0, deadline } };
           }
           if (round.revealStep < round.revealOrder.length - 1) {
-            return { ...state, round: { ...round, revealStep: round.revealStep + 1 } };
+            const step = round.revealStep + 1;
+            const truthShown = step === round.revealOrder.length - 1;
+            const deadline = truthShown ? action.now + AUTO_SCORES_SECONDS * 1000 : null;
+            return { ...state, round: { ...round, revealStep: step, deadline } };
           }
           return finishRound(state);
         }

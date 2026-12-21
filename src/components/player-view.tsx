@@ -320,11 +320,18 @@ function PlayerGame({
 
   // Punktestand und Finale
   const ranked = rankPlayers(pub.players, pub.scores);
-  const myRank = ranked.findIndex((p) => p.id === playerId) + 1;
+  // Gleich viele Punkte = gleicher Platz.
+  const myScore = pub.scores[playerId] ?? 0;
+  const myRank = ranked.filter((p) => (pub.scores[p.id] ?? 0) > myScore).length + 1;
   return (
     <div className="flex flex-col gap-4">
+      {pub.phase === "scores" && (
+        <p className="text-center text-sm uppercase tracking-wide text-white/60">
+          Punktestand nach Frage {round.number}
+        </p>
+      )}
       <p className="text-center text-xl font-bold">
-        {pub.phase === "final" ? (myRank === 1 ? "🏆 Gewonnen!" : `Endstand: Platz ${myRank}`) : `Platz ${myRank}`}
+        {pub.phase === "final" ? (myRank === 1 ? "🏆 Gewonnen!" : `Endstand: Platz ${myRank}`) : `Sie sind auf Platz ${myRank}`}
       </p>
       <Scoreboard players={pub.players} scores={pub.scores} result={round.result} highlightId={playerId} />
     </div>

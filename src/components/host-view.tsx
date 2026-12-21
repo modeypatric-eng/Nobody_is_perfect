@@ -391,7 +391,7 @@ function RoundView({
                 ? round.revealStep === round.revealTotal - 2
                   ? "Die Wahrheit aufdecken"
                   : "Nächste Antwort"
-                : "Zum Punktestand"}
+                : "Gleich kommt der Punktestand … jetzt zeigen"}
             </Button>
           </div>
         </section>
