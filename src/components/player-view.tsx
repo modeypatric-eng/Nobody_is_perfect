@@ -23,7 +23,7 @@ function usePlayerGame(roomId: string) {
   const connected = useRef(false);
 
   useEffect(() => {
-    const t = createTransport(roomId);
+    const t = createTransport(roomId, { role: "player", playerId });
     transportRef.current = t;
     const unsubscribe = t.subscribe((m: Message) => {
       if (m.from !== "host") return;
@@ -38,11 +38,18 @@ function usePlayerGame(roomId: string) {
     });
     // Beim Spieltisch melden, bis er antwortet (er kann auch erst später öffnen).
     const hello = () => t.send({ from: "client", kind: "hello", playerId });
-    hello();
+    // Nach jeder (Wieder-)Verbindung und wenn das Handy wieder aufwacht, neu melden.
+    const offReady = t.onReady(hello);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") hello();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     const id = setInterval(() => {
       if (!connected.current) hello();
     }, 1500);
     return () => {
+      offReady();
+      document.removeEventListener("visibilitychange", onVisible);
       clearInterval(id);
       unsubscribe();
       t.close();

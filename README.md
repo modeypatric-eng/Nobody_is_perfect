@@ -13,7 +13,14 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Gerätestimme (Web Speech API) mit festen Sprüchen der Showmasterin
 - Vorlesen wahlweise durch die Showmasterin oder reihum durch einen Menschen
 
-In Etappe 1 laufen Spieltisch und Spieler als **Tabs im selben Browser**. Echte Handys über Link und QR-Code kommen in Etappe 2 (Supabase Realtime).
+## Stand: Etappe 2 (echte Handys)
+
+- Spieltisch zeigt einen QR-Code; Einladung auch per Mail, Teilen oder Link kopieren
+- Verbindung über Supabase Realtime Broadcast (öffentliche Kanäle, keine Tabellen): ein Kanal pro Tisch, ein privater Kanal pro Spieler
+- Derselbe Link bringt einen Spieler nach Abbruch oder Neuladen mit Punktestand zurück (ID im Browser gespeichert)
+- Live: https://familien-bluffspiel.netlify.app (statischer Export, `netlify.toml`)
+
+Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nur Tabs im selben Browser.
 
 ## Ausprobieren
 
@@ -23,7 +30,7 @@ npm run dev
 ```
 
 1. http://localhost:3000 öffnen und „Neuen Spieltisch öffnen“ klicken.
-2. Dreimal „Spieler-Tab öffnen“ klicken und in jedem Tab einen Namen eingeben.
+2. Den QR-Code mit drei Handys scannen (oder dreimal „Test-Spieler in neuem Tab“) und Namen eingeben.
 3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Kurz (4 Fragen)“ wählen.
 
 ## Aufbau
@@ -31,7 +38,7 @@ npm run dev
 | Ordner | Inhalt |
 | --- | --- |
 | `src/game` | Reine Spiellogik ohne Oberfläche: Ablauf (`engine.ts`), Ansichten ohne Geheimnisse (`views.ts`), Sprüche und Ansagen (`phrases.ts`, `narration.ts`), Textvergleich (`similarity.ts`), Fragen, Tiere |
-| `src/transport` | Austauschbare Verbindung zwischen Spieltisch und Spielern. Etappe 1: `BroadcastChannel` |
+| `src/transport` | Austauschbare Verbindung zwischen Spieltisch und Spielern: Supabase Realtime oder lokal `BroadcastChannel` |
 | `src/components` | Spieltisch (`host-view.tsx`), Spieler-Ansicht (`player-view.tsx`), Bausteine |
 | `src/lib` | IDs, Gerätestimme |
 

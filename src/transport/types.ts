@@ -14,12 +14,16 @@ export type HostMessage =
 
 export type Message = ({ from: "client" } & ClientMessage) | ({ from: "host" } & HostMessage);
 
+export type Identity = { role: "host" } | { role: "player"; playerId: string };
+
 /**
- * Verbindung zwischen Spieltisch und Spielern. Etappe 1: Browser-Tabs auf einem Rechner.
- * Etappe 2: Supabase Realtime, ohne dass sich Spiellogik oder Oberfläche ändern.
+ * Verbindung zwischen Spieltisch und Spielern. Spiellogik und Oberfläche wissen nicht,
+ * ob darunter Browser-Tabs (lokal) oder Supabase Realtime (Handys) arbeiten.
  */
 export interface RoomTransport {
   send(message: Message): void;
   subscribe(handler: (message: Message) => void): () => void;
+  /** Wird bei jeder (Wieder-)Verbindung aufgerufen. */
+  onReady(handler: () => void): () => void;
   close(): void;
 }

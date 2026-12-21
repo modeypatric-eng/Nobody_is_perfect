@@ -10,6 +10,7 @@ import { toPrivateState, toPublicState, type PublicState } from "@/game/views";
 import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { createTransport, type Message, type RoomTransport } from "@/transport";
+import { InvitePanel } from "./invite";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading, PlayerChip } from "./ui";
 
@@ -46,7 +47,7 @@ function useHostGame(roomId: string) {
   }, []);
 
   useEffect(() => {
-    const t = createTransport(roomId);
+    const t = createTransport(roomId, { role: "host" });
     transportRef.current = t;
     const unsubscribe = t.subscribe((m: Message) => {
       if (m.from !== "client") return;
@@ -68,8 +69,9 @@ function useHostGame(roomId: string) {
       }
       dispatch(action);
     });
-    broadcast(stateRef.current);
+    const offReady = t.onReady(() => broadcast(stateRef.current));
     return () => {
+      offReady();
       unsubscribe();
       t.close();
       transportRef.current = null;
@@ -167,29 +169,12 @@ function HostTable({ raum }: { raum: string }) {
 
 function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const link = `${window.location.origin}/spiel?raum=${state.roomId}`;
-  const [copied, setCopied] = useState(false);
   const { readerMode, perCategory } = state.settings;
   return (
     <div className="grid gap-6 md:grid-cols-2">
-      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
+      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6 md:col-span-2">
         <h2 className="text-xl font-bold">Mitspieler einladen</h2>
-        <p className="text-white/70">
-          Jeder öffnet diesen Link auf seinem Gerät. In Etappe 1 funktioniert das nur in weiteren Tabs dieses Browsers;
-          Handys und QR-Code kommen in Etappe 2.
-        </p>
-        <code className="break-all rounded-xl bg-black/30 p-3 text-sm text-amber-100">{link}</code>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => window.open(link, "_blank")}>Spieler-Tab öffnen</Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              navigator.clipboard?.writeText(link);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Kopiert ✓" : "Link kopieren"}
-          </Button>
-        </div>
+        <InvitePanel link={link} />
       </section>
 
       <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
@@ -213,7 +198,7 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
         </ul>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6 md:col-span-2">
+      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
         <h2 className="text-xl font-bold">Einstellungen</h2>
         <div className="flex flex-wrap gap-6">
           <fieldset className="flex flex-col gap-2">

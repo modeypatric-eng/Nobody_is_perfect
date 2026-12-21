@@ -1,6 +1,6 @@
 import type { Message, RoomTransport } from "./types";
 
-/** Verbindet Tabs desselben Browsers über BroadcastChannel. */
+/** Verbindet Tabs desselben Browsers über BroadcastChannel (Entwicklung ohne Netz). */
 export function createBroadcastTransport(roomId: string): RoomTransport {
   const channel = new BroadcastChannel(`bluffspiel:${roomId}`);
   const handlers = new Set<(m: Message) => void>();
@@ -12,6 +12,10 @@ export function createBroadcastTransport(roomId: string): RoomTransport {
     subscribe(handler) {
       handlers.add(handler);
       return () => handlers.delete(handler);
+    },
+    onReady(handler) {
+      const id = setTimeout(handler, 0);
+      return () => clearTimeout(id);
     },
     close: () => channel.close(),
   };
