@@ -448,6 +448,11 @@ function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: st
             disabled={checking}
             className="rounded-2xl bg-white/10 px-4 py-3 text-lg outline-none ring-amber-300 focus:ring-2"
           />
+          {/^\S+$/.test(text.trim()) && text.trim().length > 2 && (
+            <p className="text-sm text-amber-200">
+              💡 Tipp: Mit Artikel klingt es echter, z. B. „Der …“, „Die …“ oder „Ein …“.
+            </p>
+          )}
           <Button type="submit" disabled={!text.trim() || checking}>
             {checking ? "Prüfe Rechtschreibung …" : "Abgeben"}
           </Button>

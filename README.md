@@ -31,6 +31,8 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Qualität der Antworten
 
+- Regel für den Fragenpool: Richtige Antworten, die nur aus einem Begriff bestehen, immer mit passendem Artikel schreiben („Die Stelle …“, „Einen Laib Käse“). Beim Bluffen zeigt das Handy bei nur einem Wort einen Tipp, einen Artikel dazuzuschreiben.
+
 - Rechtschreibung: Beim Abgeben prüft das Handy den Bluff kostenlos über die öffentliche LanguageTool-API (nur der Text, kein Name). Übernommen werden nur kleine Schreibfehler-Korrekturen; der Spieler kann sein Original behalten. Ist der Dienst nicht erreichbar, gilt der Originaltext.
 - Liest ein Mensch vor, sieht er die eingegangenen Bluffs und kann Unsinn einmal zum Nachbessern zurückgeben, solange die Bluff-Zeit läuft.
 - Beim Nachprüfen kann der Tisch Unsinn rauswerfen: Die Antwort verschwindet, Tipps darauf und Punkte dafür zählen nicht.
