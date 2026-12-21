@@ -3,6 +3,7 @@ import { PHRASES, type PhraseKey } from "./phrases";
 import { CATEGORY_LABELS } from "./types";
 import { getQuestion, isTrueFalse } from "./questions";
 import { hashString } from "./random";
+import { optionLetter } from "./views";
 import type { GameState } from "./types";
 
 export interface Narration {
@@ -61,7 +62,7 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
           read: humanReads ? "" : `${label}. Wahr oder falsch? ${q.prompt}`,
         };
       }
-      const options = (round.options ?? []).map((o, i) => `${i + 1}: ${o.text}`).join(". ");
+      const options = (round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ");
       return {
         key: base,
         showmaster: phrase("guessStart", base),

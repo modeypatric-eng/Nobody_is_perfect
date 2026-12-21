@@ -161,3 +161,8 @@ export function toPrivateState(state: GameState, playerId: string): PrivateState
         : [],
   };
 }
+
+/** Antworten heißen A, B, C … (Zahlen sprang die Stimme manchmal ins Englische). */
+export function optionLetter(index: number): string {
+  return String.fromCharCode(65 + index);
+}

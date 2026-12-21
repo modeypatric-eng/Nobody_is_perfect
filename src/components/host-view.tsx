@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { MIN_PLAYERS, canJoin, createGame, reduce, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
-import { toPrivateState, toPublicState, type PublicState } from "@/game/views";
+import { optionLetter, toPrivateState, toPublicState, type PublicState } from "@/game/views";
 import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
@@ -310,7 +310,7 @@ function RoundView({
           <ol className="grid gap-3 md:grid-cols-2">
             {round.options.map((o, i) => (
               <li key={o.id} className="flex gap-3 rounded-2xl bg-white/10 p-4 text-xl">
-                <span className="font-black text-amber-300">{i + 1}</span>
+                <span className="font-black text-amber-300">{optionLetter(i)}</span>
                 <span>{o.text}</span>
               </li>
             ))}
@@ -472,7 +472,7 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
                     : "bg-white/10 hover:bg-white/20"
               }`}
             >
-              <span className="mr-2 font-black">{indexOf(o.id) + 1}</span>
+              <span className="mr-2 font-black">{optionLetter(indexOf(o.id))}</span>
               {o.text}
             </button>
           </li>

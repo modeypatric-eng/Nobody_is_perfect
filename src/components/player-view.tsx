@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ANIMALS, suggestAnimal } from "@/game/avatars";
 import { MAX_BLUFF_LENGTH, MAX_NAME_LENGTH } from "@/game/engine";
 import { CATEGORY_LABELS, type Action } from "@/game/types";
-import type { PrivateState, PublicState } from "@/game/views";
+import { optionLetter, type PrivateState, type PublicState } from "@/game/views";
 import { getPlayerId } from "@/lib/ids";
 import { correctSpelling } from "@/lib/spellcheck";
 import { createTransport, type Message, type RoomTransport } from "@/transport";
@@ -279,7 +279,7 @@ function PlayerGame({
                         : "bg-white/10 hover:bg-white/20 disabled:opacity-50"
                   }`}
                 >
-                  {!round.isTrueFalse && <span className="mr-2 font-black">{i + 1}</span>}
+                  {!round.isTrueFalse && <span className="mr-2 font-black">{optionLetter(i)}</span>}
                   {o.text}
                   {own && <span className="ml-2 text-xs">(Ihre Antwort)</span>}
                 </button>

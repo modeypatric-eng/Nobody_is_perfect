@@ -11,7 +11,8 @@ const VOICES: Record<string, string> = {
   adam: "pNInz6obpgDQGcFmaJgB",
   george: "JBFqnCBsd6RMkjVDRZzb",
 };
-const MODEL_ID = "eleven_multilingual_v2";
+// Flash v2.5 hält sich an language_code (immer Deutsch) und kostet nur halb so viel.
+const MODEL_ID = "eleven_flash_v2_5";
 const MAX_CHARS = 400;
 const BUCKET = "stimme";
 
