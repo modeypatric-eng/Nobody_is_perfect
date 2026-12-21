@@ -1,0 +1,392 @@
+"use client";
+
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import { browser } from "react-dom";
+import { useParams } from "next/navigation";
+import { ANIMALS, suggestAnimal } from "@/game/avatars";
+import { MAX_BLUFF_LENGTH, MAX_NAME_LENGTH } from "@/game/engine";
+import { CATEGORY_LABELS, type Action } from "@/game/types";
+import type { PrivateState, PublicState } from "@/game/views";
+import { getPlayerId } from "@/lib/ids";
+import { createTransport, type Message, type RoomTransport } from "@/transport";
+import { Scoreboard, rankPlayers } from "./scoreboard";
+import { Avatar, Button, CategoryBadge, Countdown, Loading } from "./ui";
+
+type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" }>;
+
+function usePlayerGame(roomId: string) {
+  const [playerId] = useState(() => getPlayerId(roomId));
+  const [pub, setPub] = useState<PublicState | null>(null);
+  const [priv, setPriv] = useState<PrivateState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const transportRef = useRef<RoomTransport | null>(null);
+  const connected = useRef(false);
+
+  useEffect(() => {
+    const t = createTransport(roomId);
+    transportRef.current = t;
+    const unsubscribe = t.subscribe((m: Message) => {
+      if (m.from !== "host") return;
+      if (m.kind === "state") {
+        connected.current = true;
+        setPub(m.state);
+      } else if (m.kind === "private" && m.to === playerId) {
+        setPriv(m.state);
+      } else if (m.kind === "error" && m.to === playerId) {
+        setError(m.message);
+      }
+    });
+    // Beim Spieltisch melden, bis er antwortet (er kann auch erst später öffnen).
+    const hello = () => t.send({ from: "client", kind: "hello", playerId });
+    hello();
+    const id = setInterval(() => {
+      if (!connected.current) hello();
+    }, 1500);
+    return () => {
+      clearInterval(id);
+      unsubscribe();
+      t.close();
+    };
+  }, [roomId, playerId]);
+
+  const send = useCallback(
+    (action: PlayerAction) => {
+      setError(null);
+      transportRef.current?.send({ from: "client", kind: "action", playerId, action });
+    },
+    [playerId],
+  );
+
+  return { playerId, pub, priv, error, send };
+}
+
+export function PlayerView() {
+  use(browser("Die Spieler-ID liegt im Browser."));
+  const { raum } = useParams<{ raum: string }>();
+  const { playerId, pub, priv, error, send } = usePlayerGame(raum);
+
+  if (!pub) return <Loading text="Suche den Spieltisch … Ist er in einem anderen Tab geöffnet?" />;
+
+  const me = pub.players.find((p) => p.id === playerId);
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 p-4">
+      <header className="flex items-center justify-between">
+        <span className="font-black">
+          <span className="text-amber-300">Nobody</span> is Perfect
+        </span>
+        {me && (
+          <span className="flex items-center gap-2 text-sm">
+            <span className="text-xl">{me.avatar}</span>
+            {me.name}
+            {pub.phase !== "lobby" && (
+              <span className="rounded-full bg-amber-400/20 px-2 font-mono text-amber-200">{pub.scores[me.id] ?? 0}</span>
+            )}
+          </span>
+        )}
+      </header>
+
+      {error && <div className="rounded-2xl bg-rose-500/30 p-3 text-rose-50">{error}</div>}
+
+      {!me ? (
+        pub.phase === "lobby" ? (
+          <JoinForm onJoin={(name, avatar) => send({ type: "join", playerId, name, avatar })} />
+        ) : (
+          <p className="text-white/70">Das Spiel läuft schon. Sie können beim nächsten Spiel mitmachen.</p>
+        )
+      ) : (
+        <PlayerGame pub={pub} priv={priv} playerId={playerId} send={send} />
+      )}
+    </div>
+  );
+}
+
+function JoinForm({ onJoin }: { onJoin: (name: string, avatar: string) => void }) {
+  const [name, setName] = useState("");
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [gallery, setGallery] = useState(false);
+  const avatar = chosen ?? (name.trim() ? suggestAnimal(name).emoji : "🎭");
+  const animalName = ANIMALS.find((a) => a.emoji === avatar)?.name;
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (name.trim()) onJoin(name.trim(), avatar);
+      }}
+    >
+      <h1 className="text-2xl font-bold">Willkommen am Tisch!</h1>
+      <label className="flex flex-col gap-2">
+        <span className="text-white/70">Wie sollen wir Sie nennen?</span>
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={MAX_NAME_LENGTH}
+          autoFocus
+          placeholder="Ihr Name"
+          className="rounded-2xl bg-white/10 px-4 py-3 text-lg outline-none ring-amber-300 focus:ring-2"
+        />
+      </label>
+
+      <div className="flex items-center gap-4">
+        <Avatar emoji={avatar} size="lg" />
+        <div className="flex flex-col gap-1">
+          <span className="text-white/70">{animalName ? `Ihr Tier: ${animalName}` : "Ihr Tier"}</span>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              className="px-3 py-2 text-sm"
+              onClick={() => {
+                const others = ANIMALS.filter((a) => a.emoji !== avatar);
+                setChosen(others[Math.floor(Math.random() * others.length)].emoji);
+              }}
+            >
+              🎲 Neu würfeln
+            </Button>
+            <Button variant="secondary" className="px-3 py-2 text-sm" onClick={() => setGallery(!gallery)}>
+              Galerie
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {gallery && (
+        <div className="grid grid-cols-6 gap-2 rounded-2xl bg-white/5 p-3">
+          {ANIMALS.map((a) => (
+            <button
+              key={a.emoji}
+              type="button"
+              title={a.name}
+              onClick={() => {
+                setChosen(a.emoji);
+                setGallery(false);
+              }}
+              className={`rounded-xl p-1 text-3xl hover:bg-white/10 ${a.emoji === avatar ? "bg-amber-400/30" : ""}`}
+            >
+              {a.emoji}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <Button type="submit" disabled={!name.trim()} className="text-lg">
+        Mitspielen
+      </Button>
+    </form>
+  );
+}
+
+function PlayerGame({
+  pub,
+  priv,
+  playerId,
+  send,
+}: {
+  pub: PublicState;
+  priv: PrivateState | null;
+  playerId: string;
+  send: (a: PlayerAction) => void;
+}) {
+  const round = pub.round;
+
+  if (pub.phase === "lobby" || !round) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="text-xl font-semibold">Sie sind dabei! 🎉</p>
+        <p className="text-white/70">Gleich geht es los. Am Tisch sitzen:</p>
+        <ul className="flex flex-col gap-2">
+          {pub.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-3">
+              <Avatar emoji={p.avatar} size="sm" /> {p.name}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  const category = round.subtitle ? `${CATEGORY_LABELS[round.category]} · ${round.subtitle}` : CATEGORY_LABELS[round.category];
+  const header = (
+    <div className="flex flex-col gap-3 rounded-3xl bg-white/5 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <CategoryBadge label={round.isTiebreak ? `Stechfrage · ${category}` : category} />
+        {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} />}
+      </div>
+      <p className="text-xl font-bold leading-snug">{round.prompt}</p>
+    </div>
+  );
+
+  if (pub.phase === "bluffing") {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        {priv?.isReader ? (
+          <ReaderCard priv={priv} />
+        ) : priv?.canBluff ? (
+          <BluffForm priv={priv} onSubmit={(text) => send({ type: "bluff", playerId, text })} />
+        ) : (
+          <p className="text-white/70">Bitte warten …</p>
+        )}
+      </div>
+    );
+  }
+
+  if (pub.phase === "guessing") {
+    const options = round.options ?? [];
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        {priv?.isReader && !round.isTrueFalse && <ReaderCard priv={priv} guessing />}
+        {priv?.knewTruth && (
+          <p className="rounded-2xl bg-emerald-500/20 p-3 text-emerald-50">
+            Sie wussten die Antwort schon. In dieser Runde tippen Sie nicht mit.
+          </p>
+        )}
+        {priv?.canGuess && <p className="text-white/70">Welche Antwort ist die richtige?</p>}
+        <ul className={`grid gap-3 ${round.isTrueFalse ? "grid-cols-2" : ""}`}>
+          {options.map((o, i) => {
+            const own = priv?.ownOptionIds.includes(o.id);
+            const mine = priv?.myVote === o.id;
+            return (
+              <li key={o.id}>
+                <button
+                  disabled={!priv?.canGuess || own}
+                  onClick={() => send({ type: "guess", playerId, optionId: o.id })}
+                  className={`w-full rounded-2xl p-4 text-left transition ${
+                    round.isTrueFalse ? "py-8 text-center text-2xl font-bold" : "text-lg"
+                  } ${
+                    mine
+                      ? "bg-amber-400 text-indigo-950"
+                      : own
+                        ? "cursor-not-allowed bg-white/5 text-white/40"
+                        : "bg-white/10 hover:bg-white/20 disabled:opacity-50"
+                  }`}
+                >
+                  {!round.isTrueFalse && <span className="mr-2 font-black">{i + 1}</span>}
+                  {o.text}
+                  {own && <span className="ml-2 text-xs">(Ihre Antwort)</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {priv?.myVote && <p className="text-center text-white/60">Getippt! Sie können bis zum Ende noch wechseln.</p>}
+      </div>
+    );
+  }
+
+  if (pub.phase === "reveal") {
+    const last = round.revealed[round.revealed.length - 1];
+    const name = (id: string) => pub.players.find((p) => p.id === id)?.name ?? "?";
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <p className="text-center text-white/70">👀 Schauen Sie auf den Spieltisch!</p>
+        {last && (
+          <div className={`rounded-2xl p-4 ${last.isTruth ? "bg-emerald-500/25" : "bg-white/10"}`}>
+            <p className="text-lg font-semibold">
+              {last.isTruth && "✅ "}
+              {last.text}
+            </p>
+            {!last.isTruth && <p className="text-sm text-white/70">Erfunden von {last.authors.map(name).join(" & ")}</p>}
+            {last.voters.includes(playerId) && (
+              <p className="mt-1 text-sm font-semibold">{last.isTruth ? "Richtig getippt! 🎉" : "Da sind Sie reingefallen. 🙈"}</p>
+            )}
+            {last.authors.includes(playerId) && last.voters.length > 0 && (
+              <p className="mt-1 text-sm font-semibold">Ihr Bluff hat {last.voters.length} Person(en) überzeugt! 😎</p>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Punktestand und Finale
+  const ranked = rankPlayers(pub.players, pub.scores);
+  const myRank = ranked.findIndex((p) => p.id === playerId) + 1;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-center text-xl font-bold">
+        {pub.phase === "final" ? (myRank === 1 ? "🏆 Gewonnen!" : `Endstand: Platz ${myRank}`) : `Platz ${myRank}`}
+      </p>
+      <Scoreboard players={pub.players} scores={pub.scores} result={round.result} highlightId={playerId} />
+    </div>
+  );
+}
+
+function ReaderCard({ priv, guessing }: { priv: PrivateState; guessing?: boolean }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-indigo-500/30 p-4">
+      <p className="font-semibold">📖 Sie lesen vor.</p>
+      <p className="text-sm text-white/80">
+        {guessing
+          ? "Lesen Sie jetzt alle Antworten vom Spieltisch vor. Sie tippen in dieser Runde nicht."
+          : "Lesen Sie die Frage laut vor. Sie bluffen und tippen in dieser Runde nicht."}
+      </p>
+      {priv.readerAnswer && (
+        <details className="rounded-xl bg-black/30 p-3">
+          <summary className="cursor-pointer text-sm text-white/70">Lösung (geheim halten!)</summary>
+          <p className="mt-2 font-semibold">{priv.readerAnswer.answer}</p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  const needsNew = priv.knewTruth && !priv.myBluff;
+  const showForm = !priv.myBluff || editing;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {needsNew && (
+        <p className="rounded-2xl bg-emerald-500/20 p-3 text-emerald-50">
+          Bravo, das ist die richtige Antwort! Dafür gibt es 2 Felder. Bitte reichen Sie jetzt einen Bluff nach. Tippen
+          dürfen Sie in dieser Runde nicht.
+        </p>
+      )}
+      {showForm ? (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim()) return;
+            onSubmit(text.trim());
+            setText("");
+            setEditing(false);
+          }}
+        >
+          <label className="text-white/70" htmlFor="bluff">
+            {needsNew ? "Ihr Bluff:" : "Erfinden Sie eine Antwort, die echt klingt:"}
+          </label>
+          <textarea
+            id="bluff"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={MAX_BLUFF_LENGTH}
+            rows={3}
+            autoFocus
+            className="rounded-2xl bg-white/10 px-4 py-3 text-lg outline-none ring-amber-300 focus:ring-2"
+          />
+          <Button type="submit" disabled={!text.trim()}>
+            Abgeben
+          </Button>
+        </form>
+      ) : (
+        <div className="flex flex-col gap-2 rounded-2xl bg-white/10 p-4">
+          <span className="text-sm text-white/60">Ihr Bluff</span>
+          <p className="text-lg font-semibold">{priv.myBluff}</p>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-white/60">Warten auf die anderen …</span>
+            <Button variant="ghost" className="px-0 py-0 text-sm" onClick={() => setEditing(true)}>
+              Ändern
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

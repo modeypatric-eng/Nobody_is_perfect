@@ -1,0 +1,483 @@
+"use client";
+
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { browser } from "react-dom";
+import { useParams } from "next/navigation";
+import { MIN_PLAYERS, canJoin, createGame, reduce, validateName } from "@/game/engine";
+import { narrate } from "@/game/narration";
+import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
+import { toPrivateState, toPublicState, type PublicState } from "@/game/views";
+import { randomSeed } from "@/lib/ids";
+import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
+import { createTransport, type Message, type RoomTransport } from "@/transport";
+import { Scoreboard, rankPlayers } from "./scoreboard";
+import { Avatar, Button, CategoryBadge, Countdown, PlayerChip } from "./ui";
+
+const storageKey = (roomId: string) => `bluffspiel:tisch:${roomId}`;
+
+function loadState(roomId: string): GameState {
+  try {
+    const saved = localStorage.getItem(storageKey(roomId));
+    if (saved) return JSON.parse(saved) as GameState;
+  } catch {
+    // Kaputter Speicherstand: neu beginnen.
+  }
+  return createGame(roomId, randomSeed());
+}
+
+function useHostGame(roomId: string) {
+  const [state, setState] = useState<GameState>(() => loadState(roomId));
+  const stateRef = useRef(state);
+  const transportRef = useRef<RoomTransport | null>(null);
+
+  const dispatch = useCallback((action: Action) => {
+    setState((s) => {
+      const next = reduce(s, action);
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const broadcast = useCallback((s: GameState) => {
+    const t = transportRef.current;
+    if (!t) return;
+    t.send({ from: "host", kind: "state", state: toPublicState(s) });
+    for (const p of s.players) t.send({ from: "host", kind: "private", to: p.id, state: toPrivateState(s, p.id) });
+  }, []);
+
+  useEffect(() => {
+    const t = createTransport(roomId);
+    transportRef.current = t;
+    const unsubscribe = t.subscribe((m: Message) => {
+      if (m.from !== "client") return;
+      const s = stateRef.current;
+      if (m.kind === "hello") {
+        broadcast(s);
+        return;
+      }
+      const { action, playerId } = m;
+      if (action.playerId !== playerId) return;
+      if (action.type === "join") {
+        const error = !canJoin(s, playerId)
+          ? "Das Spiel läuft schon. Neue Mitspieler können erst in der nächsten Runde dazukommen."
+          : validateName(s, playerId, action.name);
+        if (error) {
+          t.send({ from: "host", kind: "error", to: playerId, message: error });
+          return;
+        }
+      }
+      dispatch(action);
+    });
+    broadcast(stateRef.current);
+    return () => {
+      unsubscribe();
+      t.close();
+      transportRef.current = null;
+    };
+  }, [roomId, broadcast, dispatch]);
+
+  // Speichern (Wiederherstellen nach Neuladen) und an alle senden.
+  useEffect(() => {
+    stateRef.current = state;
+    localStorage.setItem(storageKey(roomId), JSON.stringify(state));
+    broadcast(state);
+  }, [state, roomId, broadcast]);
+
+  // Uhr: Zeit abgelaufen oder alle fertig?
+  useEffect(() => {
+    const id = setInterval(() => dispatch({ type: "tick", now: Date.now() }), 500);
+    return () => clearInterval(id);
+  }, [dispatch]);
+
+  return { state, dispatch };
+}
+
+export function HostView() {
+  use(browser("Der Spieltisch hält den Spielstand im Browser."));
+  const { raum } = useParams<{ raum: string }>();
+  const { state, dispatch } = useHostGame(raum);
+  const pub = useMemo(() => toPublicState(state), [state]);
+  const narration = useMemo(() => narrate(state), [state]);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const spokenKey = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!voiceOn) return;
+    if (spokenKey.current === narration.key) return;
+    spokenKey.current = narration.key;
+    if (narration.speech) speak(narration.speech);
+  }, [narration, voiceOn]);
+
+  const now = () => Date.now();
+  const advance = () => dispatch({ type: "advance", now: now() });
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-black tracking-tight">
+          <span className="text-amber-300">Nobody</span> is Perfect
+          <span className="ml-3 text-sm font-normal text-white/50">Spieltisch</span>
+        </h1>
+        <div className="flex items-center gap-2">
+          {speechAvailable() && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (voiceOn) stopSpeaking();
+                setVoiceOn(!voiceOn);
+              }}
+              className="text-sm"
+            >
+              {voiceOn ? "🔊 Stimme an" : "🔇 Stimme aus"}
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {narration.showmaster && (
+        <div className="flex items-start gap-3 rounded-3xl bg-gradient-to-r from-fuchsia-600/40 to-indigo-600/40 p-4">
+          <span className="text-3xl" aria-hidden>
+            🎤
+          </span>
+          <p className="text-lg italic text-white/90">{narration.showmaster}</p>
+          {voiceOn && (
+            <button
+              className="ml-auto text-sm text-white/50 hover:text-white"
+              onClick={() => speak(narration.speech)}
+              title="Noch einmal sprechen"
+            >
+              ↻
+            </button>
+          )}
+        </div>
+      )}
+
+      {pub.phase === "lobby" && <Lobby state={state} dispatch={dispatch} />}
+      {pub.round && pub.phase !== "lobby" && (
+        <RoundView pub={pub} state={state} dispatch={dispatch} onAdvance={advance} />
+      )}
+    </div>
+  );
+}
+
+function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
+  const link = `${window.location.origin}/spiel/${state.roomId}`;
+  const [copied, setCopied] = useState(false);
+  const { readerMode, perCategory } = state.settings;
+  return (
+    <div className="grid gap-6 md:grid-cols-2">
+      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
+        <h2 className="text-xl font-bold">Mitspieler einladen</h2>
+        <p className="text-white/70">
+          Jeder öffnet diesen Link auf seinem Gerät. In Etappe 1 funktioniert das nur in weiteren Tabs dieses Browsers;
+          Handys und QR-Code kommen in Etappe 2.
+        </p>
+        <code className="break-all rounded-xl bg-black/30 p-3 text-sm text-amber-100">{link}</code>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => window.open(link, "_blank")}>Spieler-Tab öffnen</Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              navigator.clipboard?.writeText(link);
+              setCopied(true);
+            }}
+          >
+            {copied ? "Kopiert ✓" : "Link kopieren"}
+          </Button>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
+        <h2 className="text-xl font-bold">
+          Am Tisch <span className="text-white/50">({state.players.length})</span>
+        </h2>
+        {state.players.length === 0 && <p className="text-white/50">Noch niemand da.</p>}
+        <ul className="flex flex-col gap-2">
+          {state.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-3">
+              <Avatar emoji={p.avatar} size="sm" />
+              <span className="flex-1 font-semibold">{p.name}</span>
+              <button
+                className="text-sm text-white/40 hover:text-rose-300"
+                onClick={() => dispatch({ type: "remove", playerId: p.id })}
+              >
+                entfernen
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6 md:col-span-2">
+        <h2 className="text-xl font-bold">Einstellungen</h2>
+        <div className="flex flex-wrap gap-6">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-white/60">Wer liest vor?</legend>
+            <div className="flex gap-2">
+              <Toggle active={readerMode === "computer"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "computer" } })}>
+                Die Showmasterin
+              </Toggle>
+              <Toggle active={readerMode === "mensch"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "mensch" } })}>
+                Ein Mensch (reihum)
+              </Toggle>
+            </div>
+          </fieldset>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-white/60">Spiellänge</legend>
+            <div className="flex gap-2">
+              <Toggle active={perCategory === 1} onClick={() => dispatch({ type: "settings", settings: { perCategory: 1 } })}>
+                Kurz (4 Fragen)
+              </Toggle>
+              <Toggle active={perCategory === 3} onClick={() => dispatch({ type: "settings", settings: { perCategory: 3 } })}>
+                Ganz (12 Fragen)
+              </Toggle>
+            </div>
+          </fieldset>
+        </div>
+        <div className="flex items-center gap-4">
+          <Button
+            disabled={state.players.length < MIN_PLAYERS}
+            onClick={() => dispatch({ type: "start", now: Date.now() })}
+            className="text-lg"
+          >
+            Spiel starten
+          </Button>
+          {state.players.length < MIN_PLAYERS && (
+            <span className="text-white/60">Es braucht mindestens {MIN_PLAYERS} Mitspieler.</span>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Toggle({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+        active ? "bg-amber-400 text-indigo-950" : "bg-white/10 text-white/80 hover:bg-white/20"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function RoundView({
+  pub,
+  state,
+  dispatch,
+  onAdvance,
+}: {
+  pub: PublicState;
+  state: GameState;
+  dispatch: (a: Action) => void;
+  onAdvance: () => void;
+}) {
+  const round = pub.round!;
+  const players = pub.players;
+  const name = (id: string) => players.find((p) => p.id === id)?.name ?? "?";
+  const reader = round.readerId ? players.find((p) => p.id === round.readerId) : null;
+  const category = round.subtitle ? `${CATEGORY_LABELS[round.category]} · ${round.subtitle}` : CATEGORY_LABELS[round.category];
+  const roundLabel = round.isTiebreak ? "Stechfrage" : `Frage ${round.number} von ${pub.totalRounds}`;
+
+  if (pub.phase === "final") return <Final pub={pub} dispatch={dispatch} />;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="rounded-3xl bg-white/5 p-6">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <span className="text-sm text-white/60">{roundLabel}</span>
+          <CategoryBadge label={category} />
+          {reader && <span className="text-sm text-white/60">{reader.avatar} {reader.name} liest vor</span>}
+          <span className="ml-auto">
+            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} />}
+          </span>
+        </div>
+        <p className="text-3xl font-bold leading-snug md:text-4xl">{round.prompt}</p>
+      </section>
+
+      {pub.phase === "bluffing" && (
+        <section className="flex flex-col gap-4">
+          <p className="text-white/70">Alle schreiben jetzt auf ihrem Gerät eine erfundene Antwort.</p>
+          <div className="flex flex-wrap gap-2">
+            {round.bluffers.map((id) => (
+              <PlayerChip key={id} player={players.find((p) => p.id === id)!} done={round.bluffedIds.includes(id)} />
+            ))}
+          </div>
+          <div>
+            <Button variant="secondary" onClick={onAdvance}>
+              Bluffzeit beenden
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {pub.phase === "guessing" && round.options && (
+        <section className="flex flex-col gap-4">
+          <ol className="grid gap-3 md:grid-cols-2">
+            {round.options.map((o, i) => (
+              <li key={o.id} className="flex gap-3 rounded-2xl bg-white/10 p-4 text-xl">
+                <span className="font-black text-amber-300">{i + 1}</span>
+                <span>{o.text}</span>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            {round.guessers.map((id) => (
+              <PlayerChip key={id} player={players.find((p) => p.id === id)!} done={round.votedIds.includes(id)} />
+            ))}
+          </div>
+          <div>
+            <Button variant="secondary" onClick={onAdvance}>
+              Tippzeit beenden
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {pub.phase === "reveal" && round.revealStep === -1 && (
+        <MergePanel state={state} dispatch={dispatch} onDone={onAdvance} />
+      )}
+
+      {pub.phase === "reveal" && round.revealStep >= 0 && (
+        <section className="flex flex-col gap-4">
+          {round.revealed.map((item, i) => {
+            const current = i === round.revealed.length - 1;
+            return (
+              <div
+                key={item.id}
+                className={`rounded-2xl p-5 transition ${
+                  item.isTruth
+                    ? "bg-emerald-500/25 ring-2 ring-emerald-300"
+                    : current
+                      ? "bg-white/15 ring-2 ring-amber-300"
+                      : "bg-white/5 opacity-70"
+                }`}
+              >
+                <p className="text-2xl font-semibold">
+                  {item.isTruth && "✅ "}
+                  {item.text}
+                </p>
+                {!item.isTruth && (
+                  <p className="mt-2 text-white/80">
+                    Erfunden von <b>{item.authors.map(name).join(" & ")}</b>
+                    {" · "}
+                    {item.voters.length ? (
+                      <>
+                        reingefallen: <b>{item.voters.map(name).join(", ")}</b> (+{3 * item.voters.length} je Urheber)
+                      </>
+                    ) : (
+                      "niemand reingefallen"
+                    )}
+                  </p>
+                )}
+                {item.isTruth && (
+                  <div className="mt-2 text-white/80">
+                    {round.isTrueFalse && round.truth && <p className="mb-1">{round.truth.answer}</p>}
+                    <p>
+                      Richtig getippt: <b>{item.voters.length ? item.voters.map(name).join(", ") : "niemand"}</b>
+                    </p>
+                    {round.truth && (
+                      <a
+                        href={round.truth.source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mt-1 inline-block text-sm text-emerald-200 underline"
+                      >
+                        Quelle: {round.truth.source.label}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div>
+            <Button onClick={onAdvance}>
+              {round.revealStep < round.revealTotal - 1
+                ? round.revealStep === round.revealTotal - 2
+                  ? "Die Wahrheit aufdecken"
+                  : "Nächste Antwort"
+                : "Zum Punktestand"}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {pub.phase === "scores" && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-xl font-bold">Punktestand</h2>
+          <Scoreboard players={players} scores={pub.scores} result={round.result} />
+          <div>
+            <Button onClick={onAdvance}>Weiter</Button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (a: Action) => void; onDone: () => void }) {
+  const options = state.round?.options ?? [];
+  const [selected, setSelected] = useState<string | null>(null);
+  const indexOf = (id: string) => options.findIndex((o) => o.id === id);
+  return (
+    <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
+      <h2 className="text-xl font-bold">Nachprüfen</h2>
+      <p className="text-white/70">
+        Bedeuten zwei Antworten dasselbe? Tippen Sie erst die eine, dann die andere an, um sie zusammenzulegen. Die
+        Urheber teilen sich dann die Punkte. Welche Antwort stimmt, verrät dieser Schritt nicht.
+      </p>
+      <ul className="grid gap-2 md:grid-cols-2">
+        {options.map((o) => (
+          <li key={o.id}>
+            <button
+              onClick={() => {
+                if (!selected) setSelected(o.id);
+                else if (selected === o.id) setSelected(null);
+                else {
+                  dispatch({ type: "merge", sourceId: selected, targetId: o.id });
+                  setSelected(null);
+                }
+              }}
+              className={`w-full rounded-2xl p-4 text-left text-lg transition ${
+                selected === o.id ? "bg-amber-400 text-indigo-950" : "bg-white/10 hover:bg-white/20"
+              }`}
+            >
+              <span className="mr-2 font-black">{indexOf(o.id) + 1}</span>
+              {o.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {selected && <p className="text-amber-200">Jetzt die Antwort antippen, die dasselbe bedeutet.</p>}
+      <div>
+        <Button onClick={onDone}>Auflösen</Button>
+      </div>
+    </section>
+  );
+}
+
+function Final({ pub, dispatch }: { pub: PublicState; dispatch: (a: Action) => void }) {
+  const ranked = rankPlayers(pub.players, pub.scores);
+  const top = ranked.filter((p) => (pub.scores[p.id] ?? 0) === (pub.scores[ranked[0]?.id] ?? 0));
+  return (
+    <section className="flex flex-col items-center gap-6 text-center">
+      <div className="text-7xl">🏆</div>
+      <div className="flex flex-wrap justify-center gap-6">
+        {top.map((p) => (
+          <div key={p.id} className="flex flex-col items-center gap-2">
+            <Avatar emoji={p.avatar} size="xl" />
+            <span className="text-2xl font-black text-amber-300">{p.name}</span>
+          </div>
+        ))}
+      </div>
+      <div className="w-full max-w-xl text-left">
+        <Scoreboard players={pub.players} scores={pub.scores} />
+      </div>
+      <Button onClick={() => dispatch({ type: "restart" })}>Neues Spiel mit denselben Leuten</Button>
+    </section>
+  );
+}

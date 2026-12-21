@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: radial-gradient(ellipse at top, #3b1d6e 0%, #1e1b4b 45%, #0f0c29 100%) fixed;
+  color: #fff;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}

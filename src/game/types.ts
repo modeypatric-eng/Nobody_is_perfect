@@ -1,0 +1,115 @@
+export type Category = "kuriositaeten" | "begriffe" | "zitate" | "wahrfalsch";
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  kuriositaeten: "Kuriositäten",
+  begriffe: "Begriffe",
+  zitate: "Zitate",
+  wahrfalsch: "Wahr oder falsch",
+};
+
+export interface Source {
+  label: string;
+  url: string;
+}
+
+export interface Question {
+  id: string;
+  category: Category;
+  /** Optionaler Zusatz zur Kategorie, z. B. „Karl Valentin“. */
+  subtitle?: string;
+  prompt: string;
+  /** Die wahre Antwort. Bei Wahr/Falsch eine Erklärung für die Auflösung. */
+  answer: string;
+  /** Nur bei Wahr/Falsch: Ist die Aussage wahr? */
+  isTrue?: boolean;
+  source: Source;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  avatar: string;
+}
+
+export type ReaderMode = "computer" | "mensch";
+
+export interface Settings {
+  readerMode: ReaderMode;
+  /** Anzahl Fragen pro Kategorie (1 = kurzes Spiel, 3 = volles Spiel mit 12 Fragen). */
+  perCategory: number;
+  bluffSeconds: number;
+  guessSeconds: number;
+}
+
+export type Phase = "lobby" | "bluffing" | "guessing" | "reveal" | "scores" | "final";
+
+export interface AnswerOption {
+  id: string;
+  text: string;
+  /** Urheber eines Bluffs (bei zusammengelegten Bluffs mehrere). Bei der Wahrheit leer. */
+  authors: string[];
+  isTruth: boolean;
+}
+
+export interface Round {
+  number: number;
+  questionId: string;
+  isTiebreak: boolean;
+  /** Spieler, der vorliest, oder null, wenn der Computer vorliest. */
+  readerId: string | null;
+  /** Gültige Bluffs je Spieler. */
+  bluffs: Record<string, string>;
+  /** Spieler, die die richtige Antwort schon beim Bluffen wussten. */
+  knewTruth: string[];
+  options: AnswerOption[] | null;
+  votes: Record<string, string>;
+  /** Zeitpunkt (ms), zu dem die laufende Phase endet. */
+  deadline: number | null;
+  /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
+  revealOrder: string[];
+  /** -1 = Nachprüfen (zusammenlegen), danach Index in revealOrder. */
+  revealStep: number;
+  result: RoundResult | null;
+}
+
+export interface PlayerRoundResult {
+  correct: boolean;
+  knewTruth: boolean;
+  fooled: string[];
+  points: number;
+}
+
+export interface RoundResult {
+  perPlayer: Record<string, PlayerRoundResult>;
+  allCorrect: boolean;
+  leadersBefore: string[];
+  leadersAfter: string[];
+}
+
+export interface GameState {
+  roomId: string;
+  phase: Phase;
+  players: Player[];
+  settings: Settings;
+  questionOrder: string[];
+  /** Fragen, die als Stechfrage dienen können. */
+  tiebreakPool: string[];
+  roundIndex: number;
+  round: Round | null;
+  scores: Record<string, number>;
+  seed: number;
+  /** Laufender Zähler, damit jede Zufallsentscheidung reproduzierbar bleibt. */
+  rngCounter: number;
+}
+
+export type Action =
+  | { type: "join"; playerId: string; name: string; avatar: string }
+  | { type: "remove"; playerId: string }
+  | { type: "settings"; settings: Partial<Settings> }
+  | { type: "start"; now: number }
+  | { type: "bluff"; playerId: string; text: string }
+  | { type: "guess"; playerId: string; optionId: string }
+  | { type: "merge"; sourceId: string; targetId: string }
+  | { type: "advance"; now: number }
+  | { type: "tick"; now: number }
+  | { type: "restart" };
