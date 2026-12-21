@@ -8,11 +8,12 @@ import { MAX_BLUFF_LENGTH, MAX_NAME_LENGTH } from "@/game/engine";
 import { CATEGORY_LABELS, type Action } from "@/game/types";
 import type { PrivateState, PublicState } from "@/game/views";
 import { getPlayerId } from "@/lib/ids";
+import { correctSpelling } from "@/lib/spellcheck";
 import { createTransport, type Message, type RoomTransport } from "@/transport";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading } from "./ui";
 
-type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" }>;
+type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" | "returnBluff" }>;
 
 function usePlayerGame(roomId: string) {
   const [playerId] = useState(() => getPlayerId(roomId));
@@ -234,7 +235,10 @@ function PlayerGame({
       <div className="flex flex-col gap-4">
         {header}
         {priv?.isReader ? (
-          <ReaderCard priv={priv} />
+          <ReaderCard
+            priv={priv}
+            onReturn={(authorId) => send({ type: "returnBluff", playerId, authorId })}
+          />
         ) : priv?.canBluff ? (
           <BluffForm priv={priv} onSubmit={(text) => send({ type: "bluff", playerId, text })} />
         ) : (
@@ -327,7 +331,15 @@ function PlayerGame({
   );
 }
 
-function ReaderCard({ priv, guessing }: { priv: PrivateState; guessing?: boolean }) {
+function ReaderCard({
+  priv,
+  guessing,
+  onReturn,
+}: {
+  priv: PrivateState;
+  guessing?: boolean;
+  onReturn?: (authorId: string) => void;
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-indigo-500/30 p-4">
       <p className="font-semibold">📖 Sie lesen vor.</p>
@@ -342,6 +354,33 @@ function ReaderCard({ priv, guessing }: { priv: PrivateState; guessing?: boolean
           <p className="mt-2 font-semibold">{priv.readerAnswer.answer}</p>
         </details>
       )}
+      {!guessing && onReturn && (
+        <div className="flex flex-col gap-2 rounded-xl bg-black/20 p-3">
+          <p className="text-sm font-semibold">Eingegangene Bluffs</p>
+          <p className="text-xs text-white/70">
+            Ist ein Bluff völlig unsinnig, geben Sie ihn zurück. Der Spieler darf dann einmal nachbessern, solange die
+            Zeit läuft.
+          </p>
+          {priv.readerBluffs.length === 0 ? (
+            <p className="text-sm text-white/60">Noch keiner da …</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {priv.readerBluffs.map((b) => (
+                <li key={b.authorId} className="flex items-center justify-between gap-2 rounded-lg bg-white/10 p-2">
+                  <span>{b.text}</span>
+                  {b.returnable ? (
+                    <Button variant="secondary" className="shrink-0 px-3 py-1 text-xs" onClick={() => onReturn(b.authorId)}>
+                      ↩︎ Zurückgeben
+                    </Button>
+                  ) : (
+                    <span className="shrink-0 text-xs text-white/50">nachgebessert</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -349,8 +388,23 @@ function ReaderCard({ priv, guessing }: { priv: PrivateState; guessing?: boolean
 function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: string) => void }) {
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
+  const [checking, setChecking] = useState(false);
+  /** Originaltext, falls die Rechtschreibprüfung etwas verbessert hat. */
+  const [fix, setFix] = useState<{ original: string; corrected: string } | null>(null);
   const needsNew = priv.knewTruth && !priv.myBluff;
   const showForm = !priv.myBluff || editing;
+
+  async function submit() {
+    const original = text.trim();
+    if (!original || checking) return;
+    setChecking(true);
+    const corrected = await correctSpelling(original);
+    setChecking(false);
+    onSubmit(corrected);
+    setFix(corrected !== original ? { original, corrected } : null);
+    setText("");
+    setEditing(false);
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -360,15 +414,18 @@ function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: st
           dürfen Sie in dieser Runde nicht.
         </p>
       )}
+      {priv.mustRedo && (
+        <p className="rounded-2xl bg-amber-500/25 p-3 text-amber-50">
+          ↩︎ Der Vorleser hat Ihren Bluff zurückgegeben, er passte nicht so recht zur Frage. Bitte schreiben Sie schnell
+          einen neuen, solange die Zeit läuft.
+        </p>
+      )}
       {showForm ? (
         <form
           className="flex flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!text.trim()) return;
-            onSubmit(text.trim());
-            setText("");
-            setEditing(false);
+            void submit();
           }}
         >
           <label className="text-white/70" htmlFor="bluff">
@@ -381,16 +438,32 @@ function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: st
             maxLength={MAX_BLUFF_LENGTH}
             rows={3}
             autoFocus
+            disabled={checking}
             className="rounded-2xl bg-white/10 px-4 py-3 text-lg outline-none ring-amber-300 focus:ring-2"
           />
-          <Button type="submit" disabled={!text.trim()}>
-            Abgeben
+          <Button type="submit" disabled={!text.trim() || checking}>
+            {checking ? "Prüfe Rechtschreibung …" : "Abgeben"}
           </Button>
         </form>
       ) : (
         <div className="flex flex-col gap-2 rounded-2xl bg-white/10 p-4">
           <span className="text-sm text-white/60">Ihr Bluff</span>
           <p className="text-lg font-semibold">{priv.myBluff}</p>
+          {fix && fix.corrected === priv.myBluff && (
+            <p className="text-sm text-white/70">
+              ✏️ Rechtschreibung verbessert.{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => {
+                  onSubmit(fix.original);
+                  setFix(null);
+                }}
+              >
+                Original behalten: „{fix.original}“
+              </button>
+            </p>
+          )}
           <div className="flex items-center justify-between">
             <span className="text-sm text-white/60">Warten auf die anderen …</span>
             <Button variant="ghost" className="px-0 py-0 text-sm" onClick={() => setEditing(true)}>

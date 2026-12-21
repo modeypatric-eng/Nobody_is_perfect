@@ -9,7 +9,7 @@ import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
 import { toPrivateState, toPublicState, type PublicState } from "@/game/views";
 import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
-import { createTransport, type Message, type RoomTransport } from "@/transport";
+import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
 import { InvitePanel } from "./invite";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading, PlayerChip } from "./ui";
@@ -58,6 +58,7 @@ function useHostGame(roomId: string) {
       }
       const { action, playerId } = m;
       if (action.playerId !== playerId) return;
+      if (!(CLIENT_ACTIONS as readonly string[]).includes(action.type)) return;
       if (action.type === "join") {
         const error = !canJoin(s, playerId)
           ? "Das Spiel läuft schon. Neue Mitspieler können erst in der nächsten Runde dazukommen."
@@ -412,7 +413,10 @@ function RoundView({
 function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (a: Action) => void; onDone: () => void }) {
   const options = state.round?.options ?? [];
   const [selected, setSelected] = useState<string | null>(null);
+  const [rejectMode, setRejectMode] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const indexOf = (id: string) => options.findIndex((o) => o.id === id);
+  const rejected = state.round?.rejected ?? [];
   return (
     <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6">
       <h2 className="text-xl font-bold">Nachprüfen</h2>
@@ -420,11 +424,39 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
         Bedeuten zwei Antworten dasselbe? Tippen Sie erst die eine, dann die andere an, um sie zusammenzulegen. Die
         Urheber teilen sich dann die Punkte. Welche Antwort stimmt, verrät dieser Schritt nicht.
       </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant={rejectMode ? "primary" : "secondary"}
+          className="px-3 py-2 text-sm"
+          onClick={() => {
+            setRejectMode(!rejectMode);
+            setSelected(null);
+            setNotice(null);
+          }}
+        >
+          {rejectMode ? "Fertig mit Rauswerfen" : "🗑️ Unsinn rauswerfen"}
+        </Button>
+        {rejectMode && (
+          <span className="text-sm text-white/70">
+            Tippen Sie eine völlig unsinnige Antwort an. Sie fliegt raus, Punkte gibt es dafür keine.
+          </span>
+        )}
+      </div>
+      {notice && <p className="rounded-2xl bg-indigo-500/30 p-3 text-indigo-50">🎙️ {notice}</p>}
       <ul className="grid gap-2 md:grid-cols-2">
         {options.map((o) => (
           <li key={o.id}>
             <button
               onClick={() => {
+                if (rejectMode) {
+                  if (o.isTruth) {
+                    setNotice("Oh nein, die bleibt schön drin! Warum, sehen Sie gleich.");
+                  } else {
+                    dispatch({ type: "reject", optionId: o.id });
+                    setNotice("Weg damit! Diese Antwort hat die Jury nicht überlebt.");
+                  }
+                  return;
+                }
                 if (!selected) setSelected(o.id);
                 else if (selected === o.id) setSelected(null);
                 else {
@@ -433,7 +465,11 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
                 }
               }}
               className={`w-full rounded-2xl p-4 text-left text-lg transition ${
-                selected === o.id ? "bg-amber-400 text-indigo-950" : "bg-white/10 hover:bg-white/20"
+                selected === o.id
+                  ? "bg-amber-400 text-indigo-950"
+                  : rejectMode
+                    ? "bg-white/10 hover:bg-rose-500/40"
+                    : "bg-white/10 hover:bg-white/20"
               }`}
             >
               <span className="mr-2 font-black">{indexOf(o.id) + 1}</span>
@@ -443,6 +479,9 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
         ))}
       </ul>
       {selected && <p className="text-amber-200">Jetzt die Antwort antippen, die dasselbe bedeutet.</p>}
+      {rejected.length > 0 && (
+        <p className="text-sm text-white/60">Rausgeworfen: {rejected.map((r) => `„${r.text}“`).join(", ")}</p>
+      )}
       <div>
         <Button onClick={onDone}>Auflösen</Button>
       </div>

@@ -298,3 +298,44 @@ describe("Spielende", () => {
     expect(["bluffing", "guessing"]).toContain(t.phase);
   });
 });
+
+describe("Unsinn aussortieren", () => {
+  it("lässt den Vorleser einen Bluff einmal zum Nachbessern zurückgeben", () => {
+    let base = lobby();
+    base = reduce(base, { type: "settings", settings: { readerMode: "mensch" } });
+    let s = startWith("b-glabella", base);
+    s = reduce(s, { type: "bluff", playerId: "p2", text: "Blablub" });
+    // Nur der Vorleser darf zurückgeben.
+    expect(reduce(s, { type: "returnBluff", playerId: "p3", authorId: "p2" })).toBe(s);
+    s = reduce(s, { type: "returnBluff", playerId: "p1", authorId: "p2" });
+    expect(s.round!.bluffs.p2).toBeUndefined();
+    expect(s.round!.returned).toEqual(["p2"]);
+    s = reduce(s, { type: "bluff", playerId: "p2", text: "Ein Teil der Stirn über der Nase" });
+    // Ein zweites Mal geht nicht.
+    expect(reduce(s, { type: "returnBluff", playerId: "p1", authorId: "p2" })).toBe(s);
+  });
+
+  it("wirft beim Nachprüfen einen Bluff ohne Punkte raus, aber nie die Wahrheit", () => {
+    let s = startWith("b-kalfaktor");
+    s = apply(
+      s,
+      { type: "bluff", playerId: "p1", text: "Asdf asdf" },
+      { type: "bluff", playerId: "p2", text: "Ein Kaffeefilter" },
+      { type: "advance", now: NOW },
+    );
+    const nonsense = optionByText(s, "Asdf asdf");
+    s = apply(
+      s,
+      { type: "guess", playerId: "p3", optionId: nonsense.id },
+      { type: "guess", playerId: "p4", optionId: nonsense.id },
+      { type: "advance", now: NOW },
+    );
+    const truthId = truthOption(s).id;
+    expect(reduce(s, { type: "reject", optionId: truthId })).toBe(s);
+    s = reduce(s, { type: "reject", optionId: nonsense.id });
+    expect(s.round!.options!.some((o) => o.id === nonsense.id)).toBe(false);
+    expect(s.round!.rejected).toEqual([{ text: "Asdf asdf", authors: ["p1"] }]);
+    while (s.phase === "reveal") s = reduce(s, { type: "advance", now: NOW });
+    expect(s.scores).toEqual({ p1: 0, p2: 0, p3: 0, p4: 0 });
+  });
+});

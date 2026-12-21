@@ -55,6 +55,10 @@ export interface PrivateState {
   canGuess: boolean;
   ownOptionIds: string[];
   myVote: string | null;
+  /** Der Vorleser hat den Bluff zurückgegeben, ein neuer fehlt noch. */
+  mustRedo: boolean;
+  /** Nur für den menschlichen Vorleser beim Bluffen: die eingegangenen Bluffs. */
+  readerBluffs: { authorId: string; text: string; returnable: boolean }[];
 }
 
 export function toPublicState(state: GameState): PublicState {
@@ -130,6 +134,8 @@ export function toPrivateState(state: GameState, playerId: string): PrivateState
     canGuess: false,
     ownOptionIds: [],
     myVote: null,
+    mustRedo: false,
+    readerBluffs: [],
   };
   if (!round) return empty;
   const q = getQuestion(round.questionId);
@@ -144,5 +150,14 @@ export function toPrivateState(state: GameState, playerId: string): PrivateState
     canGuess: state.phase === "guessing" && eligibleGuessers(state).includes(playerId),
     ownOptionIds: (round.options ?? []).filter((o) => o.authors.includes(playerId)).map((o) => o.id),
     myVote: round.votes[playerId] ?? null,
+    mustRedo: state.phase === "bluffing" && (round.returned ?? []).includes(playerId) && !round.bluffs[playerId],
+    readerBluffs:
+      isReader && state.phase === "bluffing"
+        ? Object.entries(round.bluffs).map(([authorId, text]) => ({
+            authorId,
+            text,
+            returnable: !(round.returned ?? []).includes(authorId),
+          }))
+        : [],
   };
 }

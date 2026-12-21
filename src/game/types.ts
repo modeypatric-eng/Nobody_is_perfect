@@ -67,6 +67,10 @@ export interface Round {
   deadline: number | null;
   /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
   revealOrder: string[];
+  /** Spieler, deren Bluff der Vorleser zum Nachbessern zurückgegeben hat (je Runde einmal). */
+  returned?: string[];
+  /** Beim Nachprüfen rausgeworfene Bluffs (ohne Punkte). */
+  rejected?: { text: string; authors: string[] }[];
   /** -1 = Nachprüfen (zusammenlegen), danach Index in revealOrder. */
   revealStep: number;
   result: RoundResult | null;
@@ -109,7 +113,9 @@ export type Action =
   | { type: "start"; now: number }
   | { type: "bluff"; playerId: string; text: string }
   | { type: "guess"; playerId: string; optionId: string }
+  | { type: "returnBluff"; playerId: string; authorId: string }
   | { type: "merge"; sourceId: string; targetId: string }
+  | { type: "reject"; optionId: string }
   | { type: "advance"; now: number }
   | { type: "tick"; now: number }
   | { type: "restart" };

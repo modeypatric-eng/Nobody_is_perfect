@@ -22,6 +22,12 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 
 Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nur Tabs im selben Browser.
 
+## Qualität der Antworten
+
+- Rechtschreibung: Beim Abgeben prüft das Handy den Bluff kostenlos über die öffentliche LanguageTool-API (nur der Text, kein Name). Übernommen werden nur kleine Schreibfehler-Korrekturen; der Spieler kann sein Original behalten. Ist der Dienst nicht erreichbar, gilt der Originaltext.
+- Liest ein Mensch vor, sieht er die eingegangenen Bluffs und kann Unsinn einmal zum Nachbessern zurückgeben, solange die Bluff-Zeit läuft.
+- Beim Nachprüfen kann der Tisch Unsinn rauswerfen: Die Antwort verschwindet, Tipps darauf und Punkte dafür zählen nicht.
+
 ## Ausprobieren
 
 ```bash

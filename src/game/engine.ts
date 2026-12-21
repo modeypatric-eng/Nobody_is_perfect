@@ -155,6 +155,8 @@ function startRound(state: GameState, questionId: string, isTiebreak: boolean, n
     options: tf ? trueFalseOptions(q) : null,
     votes: {},
     deadline: now + (tf ? state.settings.guessSeconds : state.settings.bluffSeconds) * 1000,
+    returned: [],
+    rejected: [],
     revealOrder: [],
     revealStep: -1,
     result: null,
@@ -265,6 +267,20 @@ export function mergeOptions(round: Round, sourceId: string, targetId: string): 
     votes,
     // Die zusammengelegte Antwort bleibt an der Stelle der Ziel-Antwort.
     options: options.filter((o) => o.id !== source.id).map((o) => (o.id === target.id ? merged : o)),
+  };
+}
+
+/** Wirft einen unsinnigen Bluff raus: Er verschwindet, Tipps darauf zählen nicht, Punkte gibt es keine. */
+export function rejectOption(round: Round, optionId: string): Round {
+  const options = round.options ?? [];
+  const option = options.find((o) => o.id === optionId);
+  if (!option || option.isTruth) return round;
+  const votes = Object.fromEntries(Object.entries(round.votes).filter(([, v]) => v !== optionId));
+  return {
+    ...round,
+    votes,
+    options: options.filter((o) => o.id !== optionId),
+    rejected: [...(round.rejected ?? []), { text: option.text, authors: option.authors }],
   };
 }
 
@@ -392,6 +408,24 @@ export function reduce(state: GameState, action: Action): GameState {
       }
       bluffs[action.playerId] = text;
       return { ...state, round: { ...round, bluffs } };
+    }
+
+    case "returnBluff": {
+      // Der menschliche Vorleser kennt die Lösung und darf Unsinn einmal zurückgeben.
+      const round = state.round;
+      if (state.phase !== "bluffing" || !round || round.readerId !== action.playerId) return state;
+      const returned = round.returned ?? [];
+      if (!round.bluffs[action.authorId] || returned.includes(action.authorId)) return state;
+      const bluffs = { ...round.bluffs };
+      delete bluffs[action.authorId];
+      return { ...state, round: { ...round, bluffs, returned: [...returned, action.authorId] } };
+    }
+
+    case "reject": {
+      const round = state.round;
+      if (state.phase !== "reveal" || !round || round.revealStep !== -1) return state;
+      const next = rejectOption(round, action.optionId);
+      return next === round ? state : { ...state, round: next };
     }
 
     case "guess": {

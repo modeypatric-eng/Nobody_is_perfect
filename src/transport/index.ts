@@ -7,4 +7,5 @@ export function createTransport(roomId: string, identity: Identity): RoomTranspo
   return TRANSPORT === "lokal" ? createBroadcastTransport(roomId) : createSupabaseTransport(roomId, identity);
 }
 
+export { CLIENT_ACTIONS } from "./types";
 export type { ClientMessage, HostMessage, Identity, Message, RoomTransport } from "./types";
