@@ -76,8 +76,13 @@ function fetchUrl(sentence: string): Promise<string | null> {
         signal: controller.signal,
       });
       if (!res.ok) {
-        // Nicht eingerichtet oder ElevenLabs lehnt ab: heute nicht mehr versuchen.
-        if (res.status === 503 || res.status === 502 || res.status === 401) elevenDisabled = true;
+        // Nicht eingerichtet, Guthaben alle oder Schlüssel ungültig: heute nicht mehr versuchen.
+        // Bei 429 (zu viele gleichzeitig) nur diesen Satz mit der Gerätestimme sprechen.
+        if (res.status === 503 || res.status === 401) elevenDisabled = true;
+        if (res.status === 502) {
+          const info = (await res.json().catch(() => ({}))) as { status?: number };
+          if (info.status === 401 || info.status === 402) elevenDisabled = true;
+        }
         return null;
       }
       const data = (await res.json()) as { url?: string };
@@ -114,12 +119,20 @@ export function speak(text: string): void {
   const myGeneration = ++generation;
   const isCurrent = () => generation === myGeneration;
   const sentences = splitSentences(text);
-  // Alle Sätze gleichzeitig anfragen, dann der Reihe nach abspielen.
-  const urls = sentences.map(fetchUrl);
+  // Höchstens zwei Sätze gleichzeitig anfragen (Grenze des kostenlosen Kontos), dann der Reihe nach abspielen.
+  const urls: (Promise<string | null> | undefined)[] = [];
+  const request = (i: number) => {
+    if (i >= sentences.length || urls[i]) return;
+    urls[i] = fetchUrl(sentences[i]);
+  };
+  request(0);
+  request(1);
   void (async () => {
     for (let i = 0; i < sentences.length; i++) {
       if (!isCurrent()) return;
+      request(i);
       const url = await urls[i];
+      request(i + 2);
       if (!isCurrent()) return;
       const ok = url ? await playUrl(url, isCurrent) : false;
       if (!ok && isCurrent()) await deviceSpeak(sentences[i]);

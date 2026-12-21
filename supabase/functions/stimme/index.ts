@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
     } catch {
       // kein JSON
     }
-    return json({ error: "ElevenLabs nicht verfügbar", status: tts.status, reason }, 502);
+    // 429 = gerade zu viele gleichzeitige Anfragen: später nochmal versuchen lohnt sich.
+    return json({ error: "ElevenLabs nicht verfügbar", status: tts.status, reason }, tts.status === 429 ? 429 : 502);
   }
   const audio = new Uint8Array(await tts.arrayBuffer());
   const { error } = await supabase.storage

@@ -22,6 +22,13 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 
 Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nur Tabs im selben Browser.
 
+## Stand: Etappe 3 (Showmaster mit Stimme)
+
+- Der Showmaster spricht mit der ElevenLabs-Stimme „Adam“ (kostenlos). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
+- Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
+- Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
+- Andere Stimme: `NEXT_PUBLIC_VOICE` (adam, george, kalle; kalle braucht ein ElevenLabs-Abo).
+
 ## Qualität der Antworten
 
 - Rechtschreibung: Beim Abgeben prüft das Handy den Bluff kostenlos über die öffentliche LanguageTool-API (nur der Text, kein Name). Übernommen werden nur kleine Schreibfehler-Korrekturen; der Spieler kann sein Original behalten. Ist der Dienst nicht erreichbar, gilt der Originaltext.
