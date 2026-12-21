@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { MIN_PLAYERS, canJoin, createGame, reduce, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
@@ -11,7 +11,7 @@ import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { createTransport, type Message, type RoomTransport } from "@/transport";
 import { Scoreboard, rankPlayers } from "./scoreboard";
-import { Avatar, Button, CategoryBadge, Countdown, PlayerChip } from "./ui";
+import { Avatar, Button, CategoryBadge, Countdown, Loading, PlayerChip } from "./ui";
 
 const storageKey = (roomId: string) => `bluffspiel:tisch:${roomId}`;
 
@@ -94,7 +94,12 @@ function useHostGame(roomId: string) {
 
 export function HostView() {
   use(browser("Der Spieltisch hält den Spielstand im Browser."));
-  const { raum } = useParams<{ raum: string }>();
+  const raum = useSearchParams().get("raum") ?? "";
+  if (!/^[a-z0-9]{6,32}$/.test(raum)) return <Loading text="Dieser Spieltisch-Link ist ungültig." />;
+  return <HostTable raum={raum} />;
+}
+
+function HostTable({ raum }: { raum: string }) {
   const { state, dispatch } = useHostGame(raum);
   const pub = useMemo(() => toPublicState(state), [state]);
   const narration = useMemo(() => narrate(state), [state]);
@@ -161,7 +166,7 @@ export function HostView() {
 }
 
 function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
-  const link = `${window.location.origin}/spiel/${state.roomId}`;
+  const link = `${window.location.origin}/spiel?raum=${state.roomId}`;
   const [copied, setCopied] = useState(false);
   const { readerMode, perCategory } = state.settings;
   return (

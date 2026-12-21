@@ -17,7 +17,7 @@ export function StartScreen() {
       <p className="text-lg text-white/70">
         Das Bluffspiel für den Familienabend. Erfinden Sie Antworten, die echt klingen, und finden Sie die Wahrheit.
       </p>
-      <Button className="text-xl" onClick={() => router.push(`/tisch/${randomId()}`)}>
+      <Button className="text-xl" onClick={() => router.push(`/tisch?raum=${randomId()}`)}>
         Neuen Spieltisch öffnen
       </Button>
       <p className="max-w-md text-sm text-white/50">

@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
-import { useParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ANIMALS, suggestAnimal } from "@/game/avatars";
 import { MAX_BLUFF_LENGTH, MAX_NAME_LENGTH } from "@/game/engine";
 import { CATEGORY_LABELS, type Action } from "@/game/types";
@@ -62,7 +62,12 @@ function usePlayerGame(roomId: string) {
 
 export function PlayerView() {
   use(browser("Die Spieler-ID liegt im Browser."));
-  const { raum } = useParams<{ raum: string }>();
+  const raum = useSearchParams().get("raum") ?? "";
+  if (!/^[a-z0-9]{6,32}$/.test(raum)) return <Loading text="Dieser Einladungslink ist ungültig." />;
+  return <PlayerTable raum={raum} />;
+}
+
+function PlayerTable({ raum }: { raum: string }) {
   const { playerId, pub, priv, error, send } = usePlayerGame(raum);
 
   if (!pub) return <Loading text="Suche den Spieltisch … Ist er in einem anderen Tab geöffnet?" />;
