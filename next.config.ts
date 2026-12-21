@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Reine Browser-App: als statische Seiten exportieren (Netlify braucht so keinen Server).
+  output: "export",
   turbopack: {
     rules: {
       "*.css": {

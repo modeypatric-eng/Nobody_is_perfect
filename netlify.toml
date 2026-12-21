@@ -1,0 +1,4 @@
+# Statischer Export: Next.js schreibt fertige Seiten nach out/.
+[build]
+  command = "npm run build"
+  publish = "out"
