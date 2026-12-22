@@ -49,7 +49,8 @@ describe("Schätzfragen", () => {
     let s = estimating();
     for (const bad of [NaN, Infinity, -5, "12" as unknown as number]) expect(guess(s, "p1", bad)).toBe(s);
     expect(guess(s, "fremd", 5)).toBe(s);
-    s = reduce(s, { type: "tick", now: 1e9 });
+    s = reduce(s, { type: "startClock", round: s.round!.number, phase: s.phase, now: 0 });
+    s = reduce(s, { type: "tick", now: 45_000 });
     expect(narrate(s).showmaster).toBeTruthy();
     s = reduce(s, { type: "advance", now: 1e9 });
     expect(pointsOf(s)).toEqual({ p1: 0, p2: 0, p3: 0, p4: 0 });

@@ -69,7 +69,7 @@ export interface Round {
   votes: Record<string, string>;
   /** Nur bei Schätzfragen: Schätzung je Spieler. */
   estimates?: Record<string, number>;
-  /** Zeitpunkt (ms), zu dem die laufende Phase endet. */
+  /** Zeitpunkt (ms), zu dem die laufende Phase endet. Beim Bluffen und Tippen null, bis die Uhr startet. */
   deadline: number | null;
   /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
   revealOrder: string[];
@@ -125,5 +125,7 @@ export type Action =
   | { type: "merge"; sourceId: string; targetId: string }
   | { type: "reject"; optionId: string }
   | { type: "advance"; now: number }
+  /** Startet die Uhr, sobald der Showmaster fertig gesprochen hat. `round` und `phase` schützen vor verspäteten Aufrufen. */
+  | { type: "startClock"; round: number; phase: Phase; now: number }
   | { type: "tick"; now: number }
   | { type: "restart" };

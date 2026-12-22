@@ -36,7 +36,10 @@ export function Countdown({ deadline, className = "" }: { deadline: number | nul
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, []);
-  if (deadline === null || now === null) return null;
+  if (deadline === null) {
+    return <span className={`rounded-full bg-white/10 px-4 py-1 text-sm text-white/70 ${className}`}>⏳ Uhr startet gleich</span>;
+  }
+  if (now === null) return null;
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   const urgent = seconds <= 10;
   return (

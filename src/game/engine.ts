@@ -160,7 +160,7 @@ function trueFalseOptions(q: Question): AnswerOption[] {
   ];
 }
 
-function startRound(state: GameState, questionId: string, isTiebreak: boolean, now: number): GameState {
+function startRound(state: GameState, questionId: string, isTiebreak: boolean): GameState {
   const q = getQuestion(questionId);
   const number = state.round ? state.round.number + 1 : 1;
   const readerId =
@@ -178,7 +178,7 @@ function startRound(state: GameState, questionId: string, isTiebreak: boolean, n
     options: isTrueFalse(q) ? trueFalseOptions(q) : null,
     votes: {},
     estimates: {},
-    deadline: now + (bluff ? state.settings.bluffSeconds : state.settings.guessSeconds) * 1000,
+    deadline: null,
     returned: [],
     rejected: [],
     revealOrder: [],
@@ -211,7 +211,7 @@ export function buildOptions(
   return shuffle(all, rand).map((o, i) => ({ id: `o${i + 1}`, ...o }));
 }
 
-function goGuessing(state: GameState, now: number): GameState {
+function goGuessing(state: GameState): GameState {
   const round = state.round!;
   const q = getQuestion(round.questionId);
   const [rand, s] = nextRandom(state);
@@ -224,7 +224,7 @@ function goGuessing(state: GameState, now: number): GameState {
   return {
     ...s,
     phase: "guessing",
-    round: { ...round, options, deadline: now + state.settings.guessSeconds * 1000 },
+    round: { ...round, options, deadline: null },
   };
 }
 
@@ -364,15 +364,15 @@ function finishRound(state: GameState): GameState {
   return { ...state, phase: "scores", scores, round: { ...state.round!, result } };
 }
 
-function nextAfterScores(state: GameState, now: number): GameState {
+function nextAfterScores(state: GameState): GameState {
   const nextIndex = state.roundIndex + 1;
   if (nextIndex < state.questionOrder.length) {
-    return startRound({ ...state, roundIndex: nextIndex }, state.questionOrder[nextIndex], false, now);
+    return startRound({ ...state, roundIndex: nextIndex }, state.questionOrder[nextIndex], false);
   }
   const top = leaders(state.scores);
   if (top.length > 1 && state.tiebreakPool.length > 0) {
     const [questionId, ...rest] = state.tiebreakPool;
-    return startRound({ ...state, tiebreakPool: rest }, questionId, true, now);
+    return startRound({ ...state, tiebreakPool: rest }, questionId, true);
   }
   return { ...state, phase: "final" };
 }
@@ -423,7 +423,6 @@ export function reduce(state: GameState, action: Action): GameState {
         { ...s, questionOrder: order, tiebreakPool, roundIndex: 0, scores, round: null },
         order[0],
         false,
-        action.now,
       );
     }
 
@@ -487,11 +486,19 @@ export function reduce(state: GameState, action: Action): GameState {
       return { ...state, round: mergeOptions(round, action.sourceId, action.targetId) };
     }
 
+    case "startClock": {
+      const round = state.round;
+      if (!round || round.deadline !== null || round.number !== action.round || state.phase !== action.phase) return state;
+      if (state.phase !== "bluffing" && state.phase !== "guessing") return state;
+      const seconds = state.phase === "bluffing" ? state.settings.bluffSeconds : state.settings.guessSeconds;
+      return { ...state, round: { ...round, deadline: action.now + seconds * 1000 } };
+    }
+
     case "tick": {
       const round = state.round;
       if (!round) return state;
       const timeUp = round.deadline !== null && action.now >= round.deadline;
-      if (state.phase === "bluffing" && (timeUp || allBluffed(state))) return goGuessing(state, action.now);
+      if (state.phase === "bluffing" && (timeUp || allBluffed(state))) return goGuessing(state);
       if (state.phase === "guessing" && (timeUp || allVoted(state))) return goReveal(state, action.now);
       // Nach dem Aufdecken der Wahrheit kommt der Punktestand automatisch auf alle Geräte.
       if (state.phase === "reveal" && round.revealStep >= 0 && timeUp) return finishRound(state);
@@ -502,7 +509,7 @@ export function reduce(state: GameState, action: Action): GameState {
       const round = state.round;
       switch (state.phase) {
         case "bluffing":
-          return goGuessing(state, action.now);
+          return goGuessing(state);
         case "guessing":
           return goReveal(state, action.now);
         case "reveal": {
@@ -521,7 +528,7 @@ export function reduce(state: GameState, action: Action): GameState {
           return finishRound(state);
         }
         case "scores":
-          return nextAfterScores(state, action.now);
+          return nextAfterScores(state);
         default:
           return state;
       }

@@ -118,12 +118,32 @@ function HostTable({ raum }: { raum: string }) {
   const [voiceOn, setVoiceOn] = useState(true);
   const spokenKey = useRef<string | null>(null);
 
+  const roundNumber = state.round?.number ?? 0;
+  const phase = state.phase;
+  const startClock = useCallback(
+    () => dispatch({ type: "startClock", round: roundNumber, phase, now: Date.now() }),
+    [dispatch, roundNumber, phase],
+  );
+  /** Spricht und startet danach die Uhr. Bleibt die Stimme hängen, startet sie nach großzügiger Wartezeit trotzdem. */
+  const announce = useCallback(
+    (text: string) => {
+      setTimeout(startClock, 15_000 + text.length * 100);
+      void speak(text).then((finished) => {
+        if (finished) startClock();
+      });
+    },
+    [startClock],
+  );
+
   useEffect(() => {
-    if (!voiceOn) return;
+    if (!voiceOn) {
+      startClock();
+      return;
+    }
     if (spokenKey.current === narration.key) return;
     spokenKey.current = narration.key;
-    if (narration.speech) speak(narration.speech);
-  }, [narration, voiceOn]);
+    announce(narration.speech);
+  }, [narration, voiceOn, announce, startClock]);
 
   const now = () => Date.now();
   const advance = () => dispatch({ type: "advance", now: now() });
@@ -160,7 +180,7 @@ function HostTable({ raum }: { raum: string }) {
           {voiceOn && (
             <button
               className="ml-auto text-sm text-white/50 hover:text-white"
-              onClick={() => speak(narration.speech)}
+              onClick={() => announce(narration.speech)}
               title="Noch einmal sprechen"
             >
               ↻

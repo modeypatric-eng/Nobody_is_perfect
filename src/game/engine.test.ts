@@ -208,7 +208,22 @@ describe("Eine Bluff-Runde", () => {
     expect(reduce(s, { type: "tick", now: NOW + 89_000 }).phase).toBe("bluffing");
     s = reduce(s, { type: "tick", now: NOW + 90_000 });
     expect(s.phase).toBe("guessing");
-    expect(s.round!.deadline).toBe(NOW + 90_000 + 45_000);
+    // Beim Tippen läuft die Uhr erst, wenn die Antworten vorgelesen sind.
+    expect(s.round!.deadline).toBeNull();
+  });
+
+  it("startet die Uhr erst, wenn der Showmaster fertig ist, und dann nur einmal", () => {
+    let s = reduce(startWith("k-wombat"), { type: "restart" });
+    s = reduce(s, { type: "start", now: NOW });
+    const seconds = s.phase === "bluffing" ? 90 : 45;
+    const clock = { type: "startClock", round: 1, phase: s.phase } as const;
+    expect(s.round!.deadline).toBeNull();
+    expect(reduce(s, { type: "tick", now: NOW + 500_000 })).toBe(s);
+    expect(reduce(s, { ...clock, round: 2, now: NOW })).toBe(s);
+    expect(reduce(s, { ...clock, phase: "reveal", now: NOW })).toBe(s);
+    s = reduce(s, { ...clock, now: NOW + 12_000 });
+    expect(s.round!.deadline).toBe(NOW + 12_000 + seconds * 1000);
+    expect(reduce(s, { ...clock, now: NOW + 40_000 })).toBe(s);
   });
 });
 

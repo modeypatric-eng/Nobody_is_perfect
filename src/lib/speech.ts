@@ -113,8 +113,9 @@ function playUrl(url: string, isCurrent: () => boolean): Promise<boolean> {
   });
 }
 
-export function speak(text: string): void {
-  if (typeof window === "undefined" || !text.trim()) return;
+/** Spricht den Text. Ergibt true, wenn er zu Ende gesprochen wurde, false bei Unterbrechung. */
+export async function speak(text: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
   stopSpeaking();
   const myGeneration = ++generation;
   const isCurrent = () => generation === myGeneration;
@@ -127,17 +128,16 @@ export function speak(text: string): void {
   };
   request(0);
   request(1);
-  void (async () => {
-    for (let i = 0; i < sentences.length; i++) {
-      if (!isCurrent()) return;
-      request(i);
-      const url = await urls[i];
-      request(i + 2);
-      if (!isCurrent()) return;
-      const ok = url ? await playUrl(url, isCurrent) : false;
-      if (!ok && isCurrent()) await deviceSpeak(sentences[i]);
-    }
-  })();
+  for (let i = 0; i < sentences.length; i++) {
+    if (!isCurrent()) return false;
+    request(i);
+    const url = await urls[i];
+    request(i + 2);
+    if (!isCurrent()) return false;
+    const ok = url ? await playUrl(url, isCurrent) : false;
+    if (!ok && isCurrent()) await deviceSpeak(sentences[i]);
+  }
+  return isCurrent();
 }
 
 export function stopSpeaking(): void {
