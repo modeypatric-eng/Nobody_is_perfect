@@ -37,6 +37,10 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 - Liest ein Mensch vor, sieht er die eingegangenen Bluffs und kann Unsinn einmal zum Nachbessern zurückgeben, solange die Bluff-Zeit läuft.
 - Beim Nachprüfen kann der Tisch Unsinn rauswerfen: Die Antwort verschwindet, Tipps darauf und Punkte dafür zählen nicht.
 
+## Gedächtnis für Fragen
+
+Der Spieltisch merkt sich im Browser (`localStorage`, `src/lib/asked.ts`), welche Fragen schon dran waren, auch über mehrere Spieltische und Abende. Neue Fragen kommen zuerst; ist eine Kategorie durch, kommen die am längsten zurückliegenden wieder. In der Lobby steht, wie viele Fragen noch neu sind, dort lässt sich das Gedächtnis zurücksetzen. Ein anderes Gerät oder ein anderer Browser als Spieltisch fängt bei null an.
+
 ## Ausprobieren
 
 ```bash

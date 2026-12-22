@@ -7,6 +7,8 @@ import { MIN_PLAYERS, canJoin, createGame, reduce, restoreGame, validateName } f
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicState } from "@/game/views";
+import { QUESTIONS } from "@/game/questions";
+import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
@@ -85,6 +87,12 @@ function useHostGame(roomId: string) {
     localStorage.setItem(storageKey(roomId), JSON.stringify(state));
     broadcast(state);
   }, [state, roomId, broadcast]);
+
+  // Jede gestellte Frage merken, damit sie an späteren Abenden nicht gleich wiederkommt.
+  const questionId = state.round?.questionId;
+  useEffect(() => {
+    if (questionId) rememberAsked(questionId);
+  }, [questionId]);
 
   // Uhr: Zeit abgelaufen oder alle fertig?
   useEffect(() => {
@@ -225,10 +233,11 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
             </div>
           </fieldset>
         </div>
+        <QuestionMemory />
         <div className="flex items-center gap-4">
           <Button
             disabled={state.players.length < MIN_PLAYERS}
-            onClick={() => dispatch({ type: "start", now: Date.now() })}
+            onClick={() => dispatch({ type: "start", now: Date.now(), asked: loadAsked() })}
             className="text-lg"
           >
             Spiel starten
@@ -238,6 +247,45 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Zeigt, wie viele Fragen noch neu sind, und löscht das Gedächtnis erst nach Rückfrage. */
+function QuestionMemory() {
+  const [asked, setAsked] = useState(() => loadAsked().length);
+  const [confirming, setConfirming] = useState(false);
+  const fresh = QUESTIONS.length - asked;
+  const linkStyle = "underline underline-offset-2 hover:text-white";
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/60">
+      <span>
+        {fresh > 0
+          ? `${fresh} von ${QUESTIONS.length} Fragen waren hier noch nicht dran.`
+          : "Alle Fragen waren schon dran. Jetzt kommen die ältesten zuerst wieder."}
+      </span>
+      {asked > 0 && !confirming && (
+        <button className={linkStyle} onClick={() => setConfirming(true)}>
+          Zurücksetzen
+        </button>
+      )}
+      {confirming && (
+        <span className="flex gap-4">
+          <button
+            className={linkStyle}
+            onClick={() => {
+              forgetAsked();
+              setAsked(0);
+              setConfirming(false);
+            }}
+          >
+            Ja, alle wieder als neu zählen
+          </button>
+          <button className={linkStyle} onClick={() => setConfirming(false)}>
+            Abbrechen
+          </button>
+        </span>
+      )}
     </div>
   );
 }

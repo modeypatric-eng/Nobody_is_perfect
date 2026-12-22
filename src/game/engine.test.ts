@@ -376,3 +376,29 @@ describe("Punktestand", () => {
     expect(s.phase).toBe("scores");
   });
 });
+
+describe("Gedächtnis für gestellte Fragen", () => {
+  it("wiederholt nichts, solange jede Kategorie neue Fragen hat, danach die ältesten zuerst", () => {
+    const asked: string[] = [];
+    for (let game = 0; game < 10; game++) {
+      const s = reduce({ ...lobby(), seed: game + 1 }, { type: "start", now: NOW, asked });
+      expect(s.questionOrder).toHaveLength(12);
+      expect(s.questionOrder.filter((id) => asked.includes(id))).toEqual([]);
+      asked.push(...s.questionOrder);
+    }
+    // Nach 10 ganzen Spielen sind nur noch 2 Kuriositäten neu.
+    const s = reduce(lobby(), { type: "start", now: NOW, asked });
+    expect(s.questionOrder.filter((id) => !asked.includes(id))).toHaveLength(2);
+    for (const category of ["begriffe", "wahrfalsch"]) {
+      const ofCategory = (ids: string[]) => ids.filter((id) => getQuestion(id).category === category);
+      expect(ofCategory(s.questionOrder)).toEqual(ofCategory(asked).slice(0, 4));
+    }
+  });
+
+  it("nimmt auch für das Stechen zuerst neue Fragen", () => {
+    const first = reduce(lobby(), { type: "start", now: NOW });
+    const asked = first.tiebreakPool.slice(0, 5);
+    const s = reduce(lobby(), { type: "start", now: NOW, asked });
+    expect(asked).not.toContain(s.tiebreakPool[0]);
+  });
+});

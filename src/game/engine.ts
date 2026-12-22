@@ -116,14 +116,22 @@ export function canJoin(state: GameState, playerId: string): boolean {
 
 // ---------------------------------------------------------------- Aufbau
 
+/**
+ * Stellt die Fragen eines Spiels zusammen. Fragen aus `asked` (älteste zuerst) kommen
+ * erst dran, wenn ihre Kategorie nichts Neues mehr hat, und dann die ältesten zuerst.
+ */
 export function buildQuestionOrder(
   perCategory: number,
   rand: () => number,
+  asked: string[] = [],
   pool: Question[] = QUESTIONS,
 ): { order: string[]; tiebreakPool: string[] } {
+  const askedAt = new Map(asked.map((id, i) => [id, i]));
+  const mix = (questions: Question[]) =>
+    shuffle(questions, rand).sort((a, b) => (askedAt.get(a.id) ?? -1) - (askedAt.get(b.id) ?? -1));
   const byCategory = new Map<Category, Question[]>();
   for (const cat of CATEGORY_ORDER) {
-    byCategory.set(cat, shuffle(pool.filter((q) => q.category === cat), rand));
+    byCategory.set(cat, mix(pool.filter((q) => q.category === cat)));
   }
   const order: string[] = [];
   for (let i = 0; i < perCategory; i++) {
@@ -135,11 +143,8 @@ export function buildQuestionOrder(
   const used = new Set(order);
   // Stechfragen: übrige Bluff-Fragen zuerst, dann übrige Wahr/Falsch-Karten.
   const rest = pool.filter((q) => !used.has(q.id));
-  const tiebreakPool = shuffle(
-    rest.filter((q) => !isTrueFalse(q)),
-    rand,
-  )
-    .concat(shuffle(rest.filter(isTrueFalse), rand))
+  const tiebreakPool = mix(rest.filter((q) => !isTrueFalse(q)))
+    .concat(mix(rest.filter(isTrueFalse)))
     .map((q) => q.id);
   return { order, tiebreakPool };
 }
@@ -394,7 +399,7 @@ export function reduce(state: GameState, action: Action): GameState {
     case "start": {
       if (state.phase !== "lobby" || state.players.length < MIN_PLAYERS) return state;
       const [rand, s] = nextRandom(state);
-      const { order, tiebreakPool } = buildQuestionOrder(state.settings.perCategory, rand);
+      const { order, tiebreakPool } = buildQuestionOrder(state.settings.perCategory, rand, action.asked);
       const scores = Object.fromEntries(state.players.map((p) => [p.id, 0]));
       return startRound(
         { ...s, questionOrder: order, tiebreakPool, roundIndex: 0, scores, round: null },
