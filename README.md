@@ -59,7 +59,7 @@ npm run dev
 
 1. http://localhost:3000 öffnen und „Neuen Spieltisch öffnen“ klicken.
 2. Den QR-Code mit drei Handys scannen (oder dreimal „Test-Spieler in neuem Tab“) und Namen eingeben.
-3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Kurz (4 Fragen)“ wählen.
+3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Testmodus: An“ wählen: Dann reicht ein Spieler, das Spiel hat vier Fragen, und sie zählen nicht als gestellt.
 
 ## Aufbau
 

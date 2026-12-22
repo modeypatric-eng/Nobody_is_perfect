@@ -14,7 +14,12 @@ import type {
   Settings,
 } from "./types";
 
-export const MIN_PLAYERS = 3;
+const MIN_PLAYERS = 3;
+/** Im Testmodus reicht ein Spieler, mit menschlichem Vorleser braucht es dazu einen zweiten. */
+export function minPlayers({ testMode, readerMode }: Settings): number {
+  if (!testMode) return MIN_PLAYERS;
+  return readerMode === "mensch" ? 2 : 1;
+}
 export const MAX_NAME_LENGTH = 20;
 export const MAX_BLUFF_LENGTH = 120;
 
@@ -415,7 +420,7 @@ export function reduce(state: GameState, action: Action): GameState {
     }
 
     case "start": {
-      if (state.phase !== "lobby" || state.players.length < MIN_PLAYERS) return state;
+      if (state.phase !== "lobby" || state.players.length < minPlayers(state.settings)) return state;
       const [rand, s] = nextRandom(state);
       const { order, tiebreakPool } = buildQuestionOrder(state.settings.perCategory, rand, action.asked);
       const scores = Object.fromEntries(state.players.map((p) => [p.id, 0]));

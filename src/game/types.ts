@@ -43,6 +43,8 @@ export interface Settings {
   perCategory: number;
   bluffSeconds: number;
   guessSeconds: number;
+  /** Zum Ausprobieren: Das Spiel startet schon mit einem Spieler. */
+  testMode?: boolean;
 }
 
 export type Phase = "lobby" | "bluffing" | "guessing" | "reveal" | "scores" | "final";

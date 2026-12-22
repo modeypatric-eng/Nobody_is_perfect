@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { MIN_PLAYERS, canJoin, createGame, reduce, restoreGame, validateName } from "@/game/engine";
+import { canJoin, createGame, minPlayers, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState, type Player } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicRound, type PublicState } from "@/game/views";
@@ -91,10 +91,12 @@ function useHostGame(roomId: string) {
   }, [state, roomId, broadcast]);
 
   // Jede gestellte Frage merken, damit sie an späteren Abenden nicht gleich wiederkommt.
+  // Im Testmodus nicht, sonst wären die Fragen für den Spieleabend verbraucht.
   const questionId = state.round?.questionId;
+  const testMode = state.settings.testMode ?? false;
   useEffect(() => {
-    if (questionId) rememberAsked(questionId);
-  }, [questionId]);
+    if (questionId && !testMode) rememberAsked(questionId);
+  }, [questionId, testMode]);
 
   // Uhr: Zeit abgelaufen oder alle fertig?
   useEffect(() => {
@@ -231,7 +233,8 @@ function HostTable({ raum }: { raum: string }) {
 
 function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
   const link = `${window.location.origin}/spiel?raum=${state.roomId}`;
-  const { readerMode, perCategory } = state.settings;
+  const { readerMode, perCategory, testMode = false } = state.settings;
+  const needed = minPlayers(state.settings);
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6 md:col-span-2">
@@ -285,18 +288,32 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
               </Toggle>
             </div>
           </fieldset>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-white/60">Testmodus</legend>
+            <div className="flex gap-2">
+              <Toggle active={!testMode} onClick={() => dispatch({ type: "settings", settings: { testMode: false } })}>
+                Aus
+              </Toggle>
+              <Toggle active={testMode} onClick={() => dispatch({ type: "settings", settings: { testMode: true, perCategory: 1 } })}>
+                An (ab 1 Spieler)
+              </Toggle>
+            </div>
+          </fieldset>
         </div>
+        {testMode && (
+          <p className="text-sm text-white/60">Die Fragen im Testmodus zählen nicht als gestellt und können am Spieleabend wiederkommen.</p>
+        )}
         <QuestionMemory />
         <div className="flex items-center gap-4">
           <Button
-            disabled={state.players.length < MIN_PLAYERS}
+            disabled={state.players.length < needed}
             onClick={() => dispatch({ type: "start", now: Date.now(), asked: loadAsked() })}
             className="text-lg"
           >
             Spiel starten
           </Button>
-          {state.players.length < MIN_PLAYERS && (
-            <span className="text-white/60">Es braucht mindestens {MIN_PLAYERS} Mitspieler.</span>
+          {state.players.length < needed && (
+            <span className="text-white/60">Es braucht mindestens {needed === 1 ? "einen" : needed} Mitspieler.</span>
           )}
         </div>
       </section>
