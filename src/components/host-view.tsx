@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { MIN_PLAYERS, canJoin, createGame, reduce, restoreGame, validateName } from "@/game/engine";
+import { canJoin, createGame, minPlayers, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState, type Player } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicRound, type PublicState } from "@/game/views";
@@ -11,8 +11,10 @@ import { formatEstimate } from "@/game/estimate";
 import { CATEGORY_ORDER, QUESTIONS } from "@/game/questions";
 import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
+import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
+import { Intro } from "./intro";
 import { InvitePanel } from "./invite";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading, PlayerChip } from "./ui";
@@ -71,7 +73,8 @@ function useHostGame(roomId: string) {
           return;
         }
       }
-      dispatch(action);
+      // Es gilt immer die Uhrzeit des Spieltischs, Handys können falsch gehen.
+      dispatch(action.type === "readerClock" ? { ...action, now: Date.now() } : action);
     });
     const offReady = t.onReady(() => broadcast(stateRef.current));
     return () => {
@@ -90,10 +93,12 @@ function useHostGame(roomId: string) {
   }, [state, roomId, broadcast]);
 
   // Jede gestellte Frage merken, damit sie an späteren Abenden nicht gleich wiederkommt.
+  // Im Testmodus nicht, sonst wären die Fragen für den Spieleabend verbraucht.
   const questionId = state.round?.questionId;
+  const testMode = state.settings.testMode ?? false;
   useEffect(() => {
-    if (questionId) rememberAsked(questionId);
-  }, [questionId]);
+    if (questionId && !testMode) rememberAsked(questionId);
+  }, [questionId, testMode]);
 
   // Uhr: Zeit abgelaufen oder alle fertig?
   useEffect(() => {
@@ -116,17 +121,74 @@ function HostTable({ raum }: { raum: string }) {
   const pub = useMemo(() => toPublicState(state), [state]);
   const narration = useMemo(() => narrate(state), [state]);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [musicOn, setMusicOn] = useState(loadMusicOn);
+  const [introOn, setIntroOn] = useState(false);
   const spokenKey = useRef<string | null>(null);
+  const clockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  const roundNumber = state.round?.number ?? 0;
+  const phase = state.phase;
+  const startClock = useCallback(
+    () => dispatch({ type: "startClock", round: roundNumber, phase, now: Date.now() }),
+    [dispatch, roundNumber, phase],
+  );
+  // Liest ein Mensch vor, startet er die Uhr selbst, sobald er fertig ist.
+  const humanReads = Boolean(state.round?.readerId);
+  const afterAnnouncement = useCallback(() => {
+    if (!humanReads) startClock();
+  }, [humanReads, startClock]);
+  /** Spricht und startet danach die Uhr. Bleibt die Stimme hängen, startet sie nach großzügiger Wartezeit trotzdem. */
+  const announce = useCallback(
+    (text: string) => {
+      clearTimeout(clockTimer.current);
+      clockTimer.current = setTimeout(afterAnnouncement, 15_000 + text.length * 100);
+      duckMusic(true);
+      void speak(text).then((finished) => {
+        if (!finished) return;
+        duckMusic(false);
+        afterAnnouncement();
+      });
+    },
+    [afterAnnouncement],
+  );
+
+  const { key: narrationKey, speech } = narration;
   useEffect(() => {
-    if (!voiceOn) return;
-    if (spokenKey.current === narration.key) return;
-    spokenKey.current = narration.key;
-    if (narration.speech) speak(narration.speech);
-  }, [narration, voiceOn]);
+    if (!voiceOn) {
+      afterAnnouncement();
+      return;
+    }
+    if (spokenKey.current === narrationKey) return;
+    spokenKey.current = narrationKey;
+    announce(speech);
+  }, [narrationKey, speech, voiceOn, announce, afterAnnouncement]);
+
+  /** Hält die Uhr an und stellt die Frage noch einmal, auch bei ausgeschalteter Stimme. Danach läuft die Restzeit weiter. */
+  const repeatQuestion = () => {
+    dispatch({ type: "pauseClock", now: Date.now() });
+    if (narration.repeat) announce(narration.repeat);
+  };
+
+  // Musik läuft genau so lange wie die Uhr beim Bluffen und Tippen.
+  useEffect(() => {
+    if (musicOn) preloadMusic();
+  }, [musicOn]);
+  const category = pub.round?.category;
+  const deadline = state.round?.deadline ?? null;
+  const { bluffSeconds, guessSeconds } = state.settings;
+  useEffect(() => {
+    if (!musicOn || !category || deadline === null) return;
+    if (phase !== "bluffing" && phase !== "guessing") return;
+    void playMusic(category, phase === "bluffing" ? bluffSeconds : guessSeconds, deadline);
+    return stopMusic;
+  }, [musicOn, category, phase, deadline, bluffSeconds, guessSeconds]);
 
   const now = () => Date.now();
   const advance = () => dispatch({ type: "advance", now: now() });
+  const startGame = () => {
+    setIntroOn(false);
+    dispatch({ type: "start", now: now(), asked: loadAsked() });
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
@@ -136,11 +198,24 @@ function HostTable({ raum }: { raum: string }) {
           <span className="ml-3 text-sm font-normal text-white/50">Spieltisch</span>
         </h1>
         <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              saveMusicOn(!musicOn);
+              setMusicOn(!musicOn);
+            }}
+            className="text-sm"
+          >
+            {musicOn ? "🎵 Musik an" : "🎵 Musik aus"}
+          </Button>
           {speechAvailable() && (
             <Button
               variant="secondary"
               onClick={() => {
-                if (voiceOn) stopSpeaking();
+                if (voiceOn) {
+                  stopSpeaking();
+                  duckMusic(false);
+                }
                 setVoiceOn(!voiceOn);
               }}
               className="text-sm"
@@ -157,10 +232,10 @@ function HostTable({ raum }: { raum: string }) {
             🎤
           </span>
           <p className="text-lg italic text-white/90">{narration.showmaster}</p>
-          {voiceOn && (
+          {voiceOn && !narration.repeat && (
             <button
               className="ml-auto text-sm text-white/50 hover:text-white"
-              onClick={() => speak(narration.speech)}
+              onClick={() => announce(narration.speech)}
               title="Noch einmal sprechen"
             >
               ↻
@@ -169,17 +244,19 @@ function HostTable({ raum }: { raum: string }) {
         </div>
       )}
 
-      {pub.phase === "lobby" && <Lobby state={state} dispatch={dispatch} />}
+      {pub.phase === "lobby" && <Lobby state={state} dispatch={dispatch} onStart={() => setIntroOn(true)} />}
+      {introOn && <Intro players={state.players} sound={musicOn} onDone={startGame} />}
       {pub.round && pub.phase !== "lobby" && (
-        <RoundView pub={pub} state={state} dispatch={dispatch} onAdvance={advance} />
+        <RoundView pub={pub} state={state} dispatch={dispatch} onAdvance={advance} onRepeat={repeatQuestion} onResume={startClock} />
       )}
     </div>
   );
 }
 
-function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
+function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: Action) => void; onStart: () => void }) {
   const link = `${window.location.origin}/spiel?raum=${state.roomId}`;
-  const { readerMode, perCategory } = state.settings;
+  const { readerMode, perCategory, testMode = false } = state.settings;
+  const needed = minPlayers(state.settings);
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <section className="flex flex-col gap-4 rounded-3xl bg-white/5 p-6 md:col-span-2">
@@ -212,13 +289,13 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
         <h2 className="text-xl font-bold">Einstellungen</h2>
         <div className="flex flex-wrap gap-6">
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm text-white/60">Wer liest vor?</legend>
+            <legend className="mb-2 text-sm text-white/60">Wer liest die Fragen vor?</legend>
             <div className="flex gap-2">
               <Toggle active={readerMode === "computer"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "computer" } })}>
-                Der Showmaster
+                Showmaster (Computer)
               </Toggle>
               <Toggle active={readerMode === "mensch"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "mensch" } })}>
-                Ein Mensch (reihum)
+                Spielleiter (Mensch, reihum)
               </Toggle>
             </div>
           </fieldset>
@@ -233,18 +310,32 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
               </Toggle>
             </div>
           </fieldset>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm text-white/60">Testmodus</legend>
+            <div className="flex gap-2">
+              <Toggle active={!testMode} onClick={() => dispatch({ type: "settings", settings: { testMode: false } })}>
+                Aus
+              </Toggle>
+              <Toggle active={testMode} onClick={() => dispatch({ type: "settings", settings: { testMode: true, perCategory: 1 } })}>
+                An (ab 1 Spieler)
+              </Toggle>
+            </div>
+          </fieldset>
         </div>
+        {testMode && (
+          <p className="text-sm text-white/60">Die Fragen im Testmodus zählen nicht als gestellt und können am Spieleabend wiederkommen.</p>
+        )}
         <QuestionMemory />
         <div className="flex items-center gap-4">
           <Button
-            disabled={state.players.length < MIN_PLAYERS}
-            onClick={() => dispatch({ type: "start", now: Date.now(), asked: loadAsked() })}
+            disabled={state.players.length < needed}
+            onClick={onStart}
             className="text-lg"
           >
             Spiel starten
           </Button>
-          {state.players.length < MIN_PLAYERS && (
-            <span className="text-white/60">Es braucht mindestens {MIN_PLAYERS} Mitspieler.</span>
+          {state.players.length < needed && (
+            <span className="text-white/60">Es braucht mindestens {needed === 1 ? "einen" : needed} Mitspieler.</span>
           )}
         </div>
       </section>
@@ -309,11 +400,15 @@ function RoundView({
   state,
   dispatch,
   onAdvance,
+  onRepeat,
+  onResume,
 }: {
   pub: PublicState;
   state: GameState;
   dispatch: (a: Action) => void;
   onAdvance: () => void;
+  onRepeat: () => void;
+  onResume: () => void;
 }) {
   const round = pub.round!;
   const players = pub.players;
@@ -322,20 +417,52 @@ function RoundView({
   const category = round.subtitle ? `${CATEGORY_LABELS[round.category]} · ${round.subtitle}` : CATEGORY_LABELS[round.category];
   const roundLabel = round.isTiebreak ? "Stechfrage" : `Frage ${round.number} von ${pub.totalRounds}`;
 
+  // Liest ein Mensch vor, hält der Knopf nur die Uhr an, bis er fertig ist.
+  const paused = state.round?.remainingMs !== undefined;
+  const showRepeat = pub.phase === "bluffing" || pub.phase === "guessing";
+
   if (pub.phase === "final") return <Final pub={pub} dispatch={dispatch} />;
 
   return (
     <div className="flex flex-col gap-6">
+      {reader && showRepeat && (
+        <section className="flex items-center gap-5 rounded-3xl bg-amber-400 p-5 text-indigo-950">
+          <Avatar emoji={reader.avatar} size="lg" />
+          <div>
+            <p className="text-3xl font-black md:text-4xl">{reader.name} ist Spielleiter</p>
+            <p className="mt-1 text-lg">
+              {pub.phase === "guessing" && round.options && !round.isTrueFalse ? "Liest jetzt alle Antworten vor" : "Liest die Frage vor"} und startet
+              dann auf dem eigenen Handy die Uhr.
+              {round.isTrueFalse ? " Tippt danach selbst mit." : " Spielt in dieser Runde nicht mit."}
+            </p>
+          </div>
+        </section>
+      )}
       <section className="rounded-3xl bg-white/5 p-6">
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <span className="text-sm text-white/60">{roundLabel}</span>
           <CategoryBadge label={category} />
-          {reader && <span className="text-sm text-white/60">{reader.avatar} {reader.name} liest vor</span>}
           <span className="ml-auto">
-            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} />}
+            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} waiting={round.readerId ? "Erst wird vorgelesen" : undefined} />}
           </span>
         </div>
         <p className="text-3xl font-bold leading-snug md:text-4xl">{round.prompt}</p>
+        {showRepeat && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {reader && round.deadline === null ? (
+              <Button variant="secondary" onClick={onResume}>{paused ? "▶ Uhr weiterlaufen lassen" : "▶ Vorgelesen, Uhr starten"}</Button>
+            ) : (
+              <Button variant="secondary" onClick={onRepeat}>
+                {reader ? "⏸ Uhr anhalten" : "🔁 Frage wiederholen"}
+              </Button>
+            )}
+            {paused && (
+              <span className="text-sm text-white/60">
+                {reader ? "Die Uhr ist angehalten." : "Die Uhr ist angehalten und läuft gleich mit der Restzeit weiter."}
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       {pub.phase === "bluffing" && (

@@ -8,9 +8,12 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 
 - Lobby mit freiem Namen (max. 20 Zeichen, pro Runde einmalig) und Tier-Icon passend zum Namen (neu würfeln, Galerie)
 - Kompletter Spielablauf: Frage → Bluffen (90 s) → Tippen (45 s) → Nachprüfen → Auflösung → Punktestand → Finale
+- Die Uhr beim Bluffen und Tippen startet erst, wenn der Showmaster fertig gesprochen hat (ohne Stimme sofort)
+- „Frage wiederholen“ am Spieltisch hält die Uhr an, der Showmaster liest Frage (und Antworten) noch einmal vor, danach läuft die Restzeit weiter. Liest ein Mensch vor, startet ein zweiter Klick die Uhr wieder
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
 - Vier Kategorien: Kuriositäten, Begriffe, Wahr oder falsch, Schätzfragen (Zitate sind auf Wunsch entfallen). Ein ganzes Spiel hat 16 Fragen, je vier pro Kategorie
-- Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Vorleser schätzt nicht mit
+- Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Spielleiter schätzt nicht mit
+- Vorlesen: der Showmaster (Computer) oder reihum ein Spielleiter (Mensch). Der Spieltisch zeigt groß, wer Spielleiter ist, und er startet und stoppt die Uhr auf seinem Handy
 - Gerätestimme (Web Speech API) mit festen Sprüchen des Showmasters
 - Vorlesen wahlweise durch den Showmaster oder reihum durch einen Menschen
 
@@ -25,10 +28,21 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Stand: Etappe 3 (Showmaster mit Stimme)
 
-- Der Showmaster spricht mit der ElevenLabs-Stimme „Adam“ (kostenlos). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
+- Der Showmaster spricht mit der ElevenLabs-Stimme „Kalle“ (braucht ein ElevenLabs-Abo, sonst spricht die Gerätestimme). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
 - Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
-- Andere Stimme: `NEXT_PUBLIC_VOICE` (adam, george, kalle; kalle braucht ein ElevenLabs-Abo).
+- Andere Stimme: `VOICE` in `src/lib/config.ts`; die Kennungen stehen in `supabase/functions/stimme/index.ts`.
+
+## Intro
+
+Nach „Spiel starten“ läuft am Spieltisch ein knapp 17 Sekunden langes Comic-Intro mit Jingle (`src/components/intro.tsx`, `src/app/intro.css`): Vorhang, alle Mitspieler mit Namen und Tier, die Kategorien, dann der Titel. Es lässt sich überspringen; das Spiel beginnt erst danach. Die Zeiten sind auf `public/musik/intro.mp3` abgestimmt, bei einem anderen Jingle müssen die Konstanten oben in `intro.tsx` angepasst werden.
+
+## Musik
+
+- Die Musik läuft nur am Spieltisch und nur, solange die Uhr läuft: erst das Thema der Kategorie, in den letzten 30 Sekunden der gemeinsame Countdown. Sein Schlusstreffer fällt genau auf null. Sind alle früher fertig, blendet die Musik aus.
+- Begriffe: `begriffe.mp3`, Kuriositäten: `kurioses.mp3`, Wahr oder falsch und Schätzfragen: `tempo.mp3` (alle in `public/musik`, erzeugt mit Suno, Steuerung in `src/lib/music.ts`).
+- Der Knopf „Musik an/aus“ oben am Spieltisch merkt sich die Wahl im Browser.
+- Wird `countdown.mp3` ersetzt, muss `COUNTDOWN_HIT` (Stelle des Schlusstreffers in Sekunden) angepasst werden.
 
 ## Qualität der Antworten
 
@@ -51,7 +65,7 @@ npm run dev
 
 1. http://localhost:3000 öffnen und „Neuen Spieltisch öffnen“ klicken.
 2. Den QR-Code mit drei Handys scannen (oder dreimal „Test-Spieler in neuem Tab“) und Namen eingeben.
-3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Kurz (4 Fragen)“ wählen.
+3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Testmodus: An“ wählen: Dann reicht ein Spieler, das Spiel hat vier Fragen, und sie zählen nicht als gestellt.
 
 ## Aufbau
 
@@ -60,7 +74,7 @@ npm run dev
 | `src/game` | Reine Spiellogik ohne Oberfläche: Ablauf (`engine.ts`), Ansichten ohne Geheimnisse (`views.ts`), Sprüche und Ansagen (`phrases.ts`, `narration.ts`), Textvergleich (`similarity.ts`), Fragen, Tiere |
 | `src/transport` | Austauschbare Verbindung zwischen Spieltisch und Spielern: Supabase Realtime oder lokal `BroadcastChannel` |
 | `src/components` | Spieltisch (`host-view.tsx`), Spieler-Ansicht (`player-view.tsx`), Bausteine |
-| `src/lib` | IDs, Gerätestimme |
+| `src/lib` | IDs, Stimme, Musik, Fragen-Gedächtnis |
 
 Der Spieltisch ist die einzige Instanz, die den vollständigen Spielstand kennt. Spieler bekommen nur, was sie sehen dürfen; die richtige Antwort ist vor der Auflösung nirgends markiert (siehe `secrecy.test.ts`).
 

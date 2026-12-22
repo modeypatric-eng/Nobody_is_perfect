@@ -14,7 +14,12 @@ import type {
   Settings,
 } from "./types";
 
-export const MIN_PLAYERS = 3;
+const MIN_PLAYERS = 3;
+/** Im Testmodus reicht ein Spieler, mit menschlichem Vorleser braucht es dazu einen zweiten. */
+export function minPlayers({ testMode, readerMode }: Settings): number {
+  if (!testMode) return MIN_PLAYERS;
+  return readerMode === "mensch" ? 2 : 1;
+}
 export const MAX_NAME_LENGTH = 20;
 export const MAX_BLUFF_LENGTH = 120;
 
@@ -160,7 +165,7 @@ function trueFalseOptions(q: Question): AnswerOption[] {
   ];
 }
 
-function startRound(state: GameState, questionId: string, isTiebreak: boolean, now: number): GameState {
+function startRound(state: GameState, questionId: string, isTiebreak: boolean): GameState {
   const q = getQuestion(questionId);
   const number = state.round ? state.round.number + 1 : 1;
   const readerId =
@@ -178,7 +183,7 @@ function startRound(state: GameState, questionId: string, isTiebreak: boolean, n
     options: isTrueFalse(q) ? trueFalseOptions(q) : null,
     votes: {},
     estimates: {},
-    deadline: now + (bluff ? state.settings.bluffSeconds : state.settings.guessSeconds) * 1000,
+    deadline: null,
     returned: [],
     rejected: [],
     revealOrder: [],
@@ -211,7 +216,7 @@ export function buildOptions(
   return shuffle(all, rand).map((o, i) => ({ id: `o${i + 1}`, ...o }));
 }
 
-function goGuessing(state: GameState, now: number): GameState {
+function goGuessing(state: GameState): GameState {
   const round = state.round!;
   const q = getQuestion(round.questionId);
   const [rand, s] = nextRandom(state);
@@ -224,7 +229,7 @@ function goGuessing(state: GameState, now: number): GameState {
   return {
     ...s,
     phase: "guessing",
-    round: { ...round, options, deadline: now + state.settings.guessSeconds * 1000 },
+    round: { ...round, options, deadline: null, remainingMs: undefined },
   };
 }
 
@@ -364,15 +369,15 @@ function finishRound(state: GameState): GameState {
   return { ...state, phase: "scores", scores, round: { ...state.round!, result } };
 }
 
-function nextAfterScores(state: GameState, now: number): GameState {
+function nextAfterScores(state: GameState): GameState {
   const nextIndex = state.roundIndex + 1;
   if (nextIndex < state.questionOrder.length) {
-    return startRound({ ...state, roundIndex: nextIndex }, state.questionOrder[nextIndex], false, now);
+    return startRound({ ...state, roundIndex: nextIndex }, state.questionOrder[nextIndex], false);
   }
   const top = leaders(state.scores);
   if (top.length > 1 && state.tiebreakPool.length > 0) {
     const [questionId, ...rest] = state.tiebreakPool;
-    return startRound({ ...state, tiebreakPool: rest }, questionId, true, now);
+    return startRound({ ...state, tiebreakPool: rest }, questionId, true);
   }
   return { ...state, phase: "final" };
 }
@@ -415,7 +420,7 @@ export function reduce(state: GameState, action: Action): GameState {
     }
 
     case "start": {
-      if (state.phase !== "lobby" || state.players.length < MIN_PLAYERS) return state;
+      if (state.phase !== "lobby" || state.players.length < minPlayers(state.settings)) return state;
       const [rand, s] = nextRandom(state);
       const { order, tiebreakPool } = buildQuestionOrder(state.settings.perCategory, rand, action.asked);
       const scores = Object.fromEntries(state.players.map((p) => [p.id, 0]));
@@ -423,7 +428,6 @@ export function reduce(state: GameState, action: Action): GameState {
         { ...s, questionOrder: order, tiebreakPool, roundIndex: 0, scores, round: null },
         order[0],
         false,
-        action.now,
       );
     }
 
@@ -487,11 +491,35 @@ export function reduce(state: GameState, action: Action): GameState {
       return { ...state, round: mergeOptions(round, action.sourceId, action.targetId) };
     }
 
+    case "startClock": {
+      const round = state.round;
+      if (!round || round.deadline !== null || round.number !== action.round || state.phase !== action.phase) return state;
+      if (state.phase !== "bluffing" && state.phase !== "guessing") return state;
+      const seconds = state.phase === "bluffing" ? state.settings.bluffSeconds : state.settings.guessSeconds;
+      const left = round.remainingMs ?? seconds * 1000;
+      return { ...state, round: { ...round, deadline: action.now + left, remainingMs: undefined } };
+    }
+
+    case "pauseClock": {
+      const round = state.round;
+      if (!round || round.deadline === null || action.now >= round.deadline) return state;
+      if (state.phase !== "bluffing" && state.phase !== "guessing") return state;
+      return { ...state, round: { ...round, deadline: null, remainingMs: round.deadline - action.now } };
+    }
+
+    case "readerClock": {
+      const round = state.round;
+      if (!round || round.readerId !== action.playerId) return state;
+      return action.run
+        ? reduce(state, { type: "startClock", round: round.number, phase: state.phase, now: action.now })
+        : reduce(state, { type: "pauseClock", now: action.now });
+    }
+
     case "tick": {
       const round = state.round;
       if (!round) return state;
       const timeUp = round.deadline !== null && action.now >= round.deadline;
-      if (state.phase === "bluffing" && (timeUp || allBluffed(state))) return goGuessing(state, action.now);
+      if (state.phase === "bluffing" && (timeUp || allBluffed(state))) return goGuessing(state);
       if (state.phase === "guessing" && (timeUp || allVoted(state))) return goReveal(state, action.now);
       // Nach dem Aufdecken der Wahrheit kommt der Punktestand automatisch auf alle Geräte.
       if (state.phase === "reveal" && round.revealStep >= 0 && timeUp) return finishRound(state);
@@ -502,7 +530,7 @@ export function reduce(state: GameState, action: Action): GameState {
       const round = state.round;
       switch (state.phase) {
         case "bluffing":
-          return goGuessing(state, action.now);
+          return goGuessing(state);
         case "guessing":
           return goReveal(state, action.now);
         case "reveal": {
@@ -521,7 +549,7 @@ export function reduce(state: GameState, action: Action): GameState {
           return finishRound(state);
         }
         case "scores":
-          return nextAfterScores(state, action.now);
+          return nextAfterScores(state);
         default:
           return state;
       }

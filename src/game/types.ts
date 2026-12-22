@@ -43,6 +43,8 @@ export interface Settings {
   perCategory: number;
   bluffSeconds: number;
   guessSeconds: number;
+  /** Zum Ausprobieren: Das Spiel startet schon mit einem Spieler. */
+  testMode?: boolean;
 }
 
 export type Phase = "lobby" | "bluffing" | "guessing" | "reveal" | "scores" | "final";
@@ -69,8 +71,10 @@ export interface Round {
   votes: Record<string, string>;
   /** Nur bei Schätzfragen: Schätzung je Spieler. */
   estimates?: Record<string, number>;
-  /** Zeitpunkt (ms), zu dem die laufende Phase endet. */
+  /** Zeitpunkt (ms), zu dem die laufende Phase endet. Beim Bluffen und Tippen null, bis die Uhr startet. */
   deadline: number | null;
+  /** Restzeit (ms), solange die Uhr zum Wiederholen der Frage angehalten ist. */
+  remainingMs?: number;
   /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
   revealOrder: string[];
   /** Spieler, deren Bluff der Vorleser zum Nachbessern zurückgegeben hat (je Runde einmal). */
@@ -122,8 +126,14 @@ export type Action =
   | { type: "guess"; playerId: string; optionId: string }
   | { type: "estimate"; playerId: string; value: number }
   | { type: "returnBluff"; playerId: string; authorId: string }
+  /** Der menschliche Spielleiter startet die Uhr nach dem Vorlesen oder hält sie an. */
+  | { type: "readerClock"; playerId: string; run: boolean; now: number }
   | { type: "merge"; sourceId: string; targetId: string }
   | { type: "reject"; optionId: string }
   | { type: "advance"; now: number }
+  /** Startet die Uhr, sobald der Showmaster fertig gesprochen hat. `round` und `phase` schützen vor verspäteten Aufrufen. */
+  | { type: "startClock"; round: number; phase: Phase; now: number }
+  /** Hält die Uhr an, damit die Frage noch einmal gestellt werden kann. Weiter geht es mit `startClock`. */
+  | { type: "pauseClock"; now: number }
   | { type: "tick"; now: number }
   | { type: "restart" };

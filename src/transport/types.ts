@@ -4,10 +4,10 @@ import type { PrivateState, PublicState } from "@/game/views";
 /** Nachrichten vom Spieler-Gerät an den Spieltisch. */
 export type ClientMessage =
   | { kind: "hello"; playerId: string }
-  | { kind: "action"; playerId: string; action: Extract<Action, { type: "join" | "bluff" | "guess" | "estimate" | "returnBluff" }> };
+  | { kind: "action"; playerId: string; action: Extract<Action, { type: "join" | "bluff" | "guess" | "estimate" | "returnBluff" | "readerClock" }> };
 
 /** Aktionen, die ein Spieler-Gerät schicken darf. Alles andere darf nur der Spieltisch. */
-export const CLIENT_ACTIONS = ["join", "bluff", "guess", "estimate", "returnBluff"] as const;
+export const CLIENT_ACTIONS = ["join", "bluff", "guess", "estimate", "returnBluff", "readerClock"] as const;
 
 /** Nachrichten vom Spieltisch an die Spieler. */
 export type HostMessage =

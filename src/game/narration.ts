@@ -16,6 +16,8 @@ export interface Narration {
   read: string;
   /** Alles, was die Gerätestimme spricht, in der richtigen Reihenfolge. */
   speech: string;
+  /** Frage (und Antworten) ohne Spruch, zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
+  repeat: string;
 }
 
 export function joinNames(names: string[]): string {
@@ -33,11 +35,13 @@ export function forSpeech(text: string): string {
   return text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
 }
 
-function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst?: boolean } {
+function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & { readFirst?: boolean } {
   const round = state.round;
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? "?";
   const base = `${state.seed}:${state.phase}:${round?.number ?? 0}:${round?.revealStep ?? 0}`;
   const humanReads = Boolean(round?.readerId);
+  // Mit dieser Ansage weiß die Runde, wer gerade Spielleiter ist.
+  const callReader = round?.readerId ? ` Spielleiter ist jetzt ${name(round.readerId)}. Bitte lesen Sie die Frage laut vor.` : "";
 
   if (!round || state.phase === "lobby") return { key: base, showmaster: "", read: "" };
 
@@ -51,7 +55,7 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
     case "bluffing":
       return {
         key: base,
-        showmaster: intro + phrase("bluffStart", base),
+        showmaster: intro + phrase("bluffStart", base) + callReader,
         read: humanReads ? "" : `${label}. ${category}. ${q.prompt}`,
       };
 
@@ -59,21 +63,21 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
       if (isEstimate(q)) {
         return {
           key: base,
-          showmaster: intro + phrase("estimateStart", base),
+          showmaster: intro + phrase("estimateStart", base) + callReader,
           read: humanReads ? "" : `${label}. Schätzfrage. ${q.prompt}`,
         };
       }
       if (tf) {
         return {
           key: base,
-          showmaster: intro + phrase("trueFalseStart", base),
+          showmaster: intro + phrase("trueFalseStart", base) + callReader,
           read: humanReads ? "" : `${label}. Wahr oder falsch? ${q.prompt}`,
         };
       }
       const options = (round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ");
       return {
         key: base,
-        showmaster: phrase("guessStart", base),
+        showmaster: phrase("guessStart", base) + (round.readerId ? ` ${name(round.readerId)}, bitte lesen Sie jetzt alle Antworten vor.` : ""),
         read: humanReads ? "" : `Die Antworten. ${options}.`,
       };
     }
@@ -152,5 +156,16 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
 export function narrate(state: GameState): Narration {
   const { readFirst, ...n } = narrateParts(state);
   const parts = readFirst ? [n.read, n.showmaster] : [n.showmaster, n.read];
-  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")) };
+  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")), repeat: repeatText(state) };
+}
+
+function repeatText(state: GameState): string {
+  const round = state.round;
+  if (!round || round.readerId || (state.phase !== "bluffing" && state.phase !== "guessing")) return "";
+  const q = getQuestion(round.questionId);
+  const options =
+    state.phase === "guessing" && !isTrueFalse(q) && !isEstimate(q)
+      ? ` Die Antworten. ${(round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ")}.`
+      : "";
+  return forSpeech(`Ich wiederhole die Frage. ${q.prompt}${options}`);
 }
