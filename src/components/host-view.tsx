@@ -11,6 +11,7 @@ import { formatEstimate } from "@/game/estimate";
 import { CATEGORY_ORDER, QUESTIONS } from "@/game/questions";
 import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
+import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
 import { InvitePanel } from "./invite";
@@ -116,6 +117,7 @@ function HostTable({ raum }: { raum: string }) {
   const pub = useMemo(() => toPublicState(state), [state]);
   const narration = useMemo(() => narrate(state), [state]);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [musicOn, setMusicOn] = useState(loadMusicOn);
   const spokenKey = useRef<string | null>(null);
 
   const roundNumber = state.round?.number ?? 0;
@@ -128,8 +130,11 @@ function HostTable({ raum }: { raum: string }) {
   const announce = useCallback(
     (text: string) => {
       setTimeout(startClock, 15_000 + text.length * 100);
+      duckMusic(true);
       void speak(text).then((finished) => {
-        if (finished) startClock();
+        if (!finished) return;
+        duckMusic(false);
+        startClock();
       });
     },
     [startClock],
@@ -145,6 +150,20 @@ function HostTable({ raum }: { raum: string }) {
     announce(narration.speech);
   }, [narration, voiceOn, announce, startClock]);
 
+  // Musik läuft genau so lange wie die Uhr beim Bluffen und Tippen.
+  useEffect(() => {
+    if (musicOn) preloadMusic();
+  }, [musicOn]);
+  const category = pub.round?.category;
+  const deadline = state.round?.deadline ?? null;
+  const { bluffSeconds, guessSeconds } = state.settings;
+  useEffect(() => {
+    if (!musicOn || !category || deadline === null) return;
+    if (phase !== "bluffing" && phase !== "guessing") return;
+    void playMusic(category, phase === "bluffing" ? bluffSeconds : guessSeconds, deadline);
+    return stopMusic;
+  }, [musicOn, category, phase, deadline, bluffSeconds, guessSeconds]);
+
   const now = () => Date.now();
   const advance = () => dispatch({ type: "advance", now: now() });
 
@@ -156,11 +175,24 @@ function HostTable({ raum }: { raum: string }) {
           <span className="ml-3 text-sm font-normal text-white/50">Spieltisch</span>
         </h1>
         <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              saveMusicOn(!musicOn);
+              setMusicOn(!musicOn);
+            }}
+            className="text-sm"
+          >
+            {musicOn ? "🎵 Musik an" : "🎵 Musik aus"}
+          </Button>
           {speechAvailable() && (
             <Button
               variant="secondary"
               onClick={() => {
-                if (voiceOn) stopSpeaking();
+                if (voiceOn) {
+                  stopSpeaking();
+                  duckMusic(false);
+                }
                 setVoiceOn(!voiceOn);
               }}
               className="text-sm"

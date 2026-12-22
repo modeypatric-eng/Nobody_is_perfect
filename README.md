@@ -31,6 +31,13 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
 - Andere Stimme: `NEXT_PUBLIC_VOICE` (adam, george, kalle; kalle braucht ein ElevenLabs-Abo).
 
+## Musik
+
+- Die Musik läuft nur am Spieltisch und nur, solange die Uhr läuft: erst das Thema der Kategorie, in den letzten 30 Sekunden der gemeinsame Countdown. Sein Schlusstreffer fällt genau auf null. Sind alle früher fertig, blendet die Musik aus.
+- Begriffe: `begriffe.mp3`, Kuriositäten: `kurioses.mp3`, Wahr oder falsch und Schätzfragen: `tempo.mp3` (alle in `public/musik`, erzeugt mit Suno, Steuerung in `src/lib/music.ts`).
+- Der Knopf „Musik an/aus“ oben am Spieltisch merkt sich die Wahl im Browser.
+- Wird `countdown.mp3` ersetzt, muss `COUNTDOWN_HIT` (Stelle des Schlusstreffers in Sekunden) angepasst werden.
+
 ## Qualität der Antworten
 
 - Regel für den Fragenpool: Richtige Antworten, die nur aus einem Begriff bestehen, immer mit passendem Artikel schreiben („Die Stelle …“, „Einen Laib Käse“). Beim Bluffen zeigt das Handy bei nur einem Wort einen Tipp, einen Artikel dazuzuschreiben.
@@ -61,7 +68,7 @@ npm run dev
 | `src/game` | Reine Spiellogik ohne Oberfläche: Ablauf (`engine.ts`), Ansichten ohne Geheimnisse (`views.ts`), Sprüche und Ansagen (`phrases.ts`, `narration.ts`), Textvergleich (`similarity.ts`), Fragen, Tiere |
 | `src/transport` | Austauschbare Verbindung zwischen Spieltisch und Spielern: Supabase Realtime oder lokal `BroadcastChannel` |
 | `src/components` | Spieltisch (`host-view.tsx`), Spieler-Ansicht (`player-view.tsx`), Bausteine |
-| `src/lib` | IDs, Gerätestimme |
+| `src/lib` | IDs, Stimme, Musik, Fragen-Gedächtnis |
 
 Der Spieltisch ist die einzige Instanz, die den vollständigen Spielstand kennt. Spieler bekommen nur, was sie sehen dürfen; die richtige Antwort ist vor der Auflösung nirgends markiert (siehe `secrecy.test.ts`).
 
