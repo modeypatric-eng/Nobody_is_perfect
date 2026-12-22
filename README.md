@@ -28,11 +28,12 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Stand: Etappe 3 (Showmaster mit Stimme)
 
-- Die Stimme des Showmasters wird am Spieltisch unter „Einstellungen“ gewählt: „Dr. Psycho“ (Standard) oder „Kalle“, beide von ElevenLabs (brauchen ein Abo, sonst spricht die Gerätestimme). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
-- Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
-- Alle Ansagen sind feste Sätze ohne Namen (`src/game/phrases.ts`), damit sie sich später lokal speichern lassen; Namen stehen nur auf dem Bildschirm. Die Antworten zum Tippen liest er nicht vor, sie stehen nur auf dem Bildschirm. Die Sprüche kommen reihum (`src/lib/phrase-deck.ts`), auch über mehrere Abende.
-- Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
-- Weitere Stimmen: in `VOICES` in `src/lib/config.ts` eintragen und mit Kennung in `supabase/functions/stimme/index.ts`.
+- Die Stimme des Showmasters wird am Spieltisch unter „Einstellungen“ gewählt: „Dr. Psycho“ (Standard) oder „Kalle“.
+- Jeder Satz liegt als fertige Aufnahme in `public/stimme`. Beim Spielen wird nichts erzeugt, ElevenLabs ist dafür nicht nötig. Fehlt eine Aufnahme, spricht die Gerätestimme.
+- Neue oder geänderte Sprüche und Fragen aufnehmen: `npx tsx scripts/stimme-aufnehmen.mts`. Das nimmt nur auf, was fehlt; `npm test` meldet fehlende Aufnahmen. Nur dafür gibt es die Supabase-Funktion `stimme` mit dem ElevenLabs-Schlüssel (Secret `ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
+- Zahlen werden zum Aufnehmen als Wörter ausgeschrieben (`scripts/aussprache.ts`).
+- Alle Ansagen sind feste Sätze ohne Namen (`src/game/phrases.ts`); Namen stehen nur auf dem Bildschirm. Die Antworten zum Tippen liest er nicht vor, sie stehen nur auf dem Bildschirm. Die Sprüche kommen reihum (`src/lib/phrase-deck.ts`), auch über mehrere Abende.
+- Weitere Stimmen: in `VOICES` in `src/lib/config.ts` eintragen und mit Kennung in `supabase/functions/stimme/index.ts`, dann aufnehmen.
 
 ## Intro
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createGame, eligibleBluffers, eligibleGuessers, reduce } from "../game/engine";
 import { narrate } from "../game/narration";
 import { PHRASES, type PhraseKey } from "../game/phrases";
-import { QUESTIONS } from "../game/questions";
 import { createPhraseDeck } from "./phrase-deck";
-import { splitSentences } from "./speech";
+import { allSentences } from "./recordings";
+import { splitSentences } from "./sentences";
 
 function memoryStorage(): Storage {
   const data = new Map<string, string>();
@@ -45,17 +45,10 @@ describe("Sprüche des Showmasters", () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  // Damit sich alles einmal aufnehmen und lokal speichern lässt.
   it.each(["computer", "mensch"] as const)("bestehen im ganzen Spiel nur aus festen Sätzen (%s liest vor)", (readerMode) => {
     const names = ["Xaverl", "Yvonnchen", "Zenzi", "Quirinus"];
     const lies = ["Ein blauer Hut", "Kartoffelsalat mit Speck", "Sieben Zwerge", "Quietschende Türen"];
-    const spoken = (text: string) => splitSentences(text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1"));
-    const known = new Set([
-      ...Object.values(PHRASES).flat().flatMap(spoken),
-      ...QUESTIONS.flatMap((q) => [q.prompt, /[.!?…]$/.test(q.answer) ? q.answer : `${q.answer}.`, `${q.subtitle ?? ""}.`]).flatMap(spoken),
-      ...["Kuriositäten.", "Begriffe.", "Wahr oder falsch?", "Schätzfrage.", "Stechfrage."],
-      ...Array.from({ length: 40 }, (_, i) => `Frage ${i + 1}.`),
-    ]);
+    const known = new Set(allSentences());
     const unknown = new Set<string>();
     const pick = createPhraseDeck(memoryStorage());
     for (let seed = 1; seed <= 12; seed++) {
