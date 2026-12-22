@@ -8,7 +8,7 @@ const DEFAULT_VOICE = Deno.env.get("ELEVENLABS_VOICE_ID") ?? "ZLb7mLJF7nktaIs5wP
 /** Erlaubte Stimmen. Fertige ElevenLabs-Stimmen gehen auch im kostenlosen Konto. */
 const VOICES: Record<string, string> = {
   kalle: "ZLb7mLJF7nktaIs5wPzj",
-  psycho: "g0tHfBSvEn2aMW4K9kAL", // „Dr. Psycho“, zur Probe
+  psycho: "g0tHfBSvEn2aMW4K9kAL", // „Dr. Psycho“
   professor: "BjsDKUXtLmAu98RSzqH0", // „Mad Professor“, wie Kalle nur mit Abo
   adam: "pNInz6obpgDQGcFmaJgB",
   george: "JBFqnCBsd6RMkjVDRZzb",

@@ -9,7 +9,7 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Lobby mit freiem Namen (max. 20 Zeichen, pro Runde einmalig) und Tier-Icon passend zum Namen (neu würfeln, Galerie)
 - Kompletter Spielablauf: Frage → Bluffen (90 s) → Tippen (45 s) → Nachprüfen → Auflösung → Punktestand → Finale
 - Die Uhr beim Bluffen und Tippen startet erst, wenn der Showmaster fertig gesprochen hat (ohne Stimme sofort)
-- „Frage wiederholen“ am Spieltisch hält die Uhr an, der Showmaster liest Frage (und Antworten) noch einmal vor, danach läuft die Restzeit weiter. Liest ein Mensch vor, startet ein zweiter Klick die Uhr wieder
+- „Frage wiederholen“ am Spieltisch hält die Uhr an, der Showmaster liest die Frage noch einmal vor, danach läuft die Restzeit weiter. Liest ein Mensch vor, startet ein zweiter Klick die Uhr wieder
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
 - Vier Kategorien: Kuriositäten, Begriffe, Wahr oder falsch, Schätzfragen (Zitate sind auf Wunsch entfallen). Ein ganzes Spiel hat 16 Fragen, je vier pro Kategorie
 - Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Spielleiter schätzt nicht mit
@@ -28,11 +28,11 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Stand: Etappe 3 (Showmaster mit Stimme)
 
-- Der Showmaster spricht mit der ElevenLabs-Stimme „Kalle“ (braucht ein ElevenLabs-Abo, sonst spricht die Gerätestimme). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
+- Die Stimme des Showmasters wird am Spieltisch unter „Einstellungen“ gewählt: „Dr. Psycho“ (Standard) oder „Kalle“, beide von ElevenLabs (brauchen ein Abo, sonst spricht die Gerätestimme). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
 - Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
-- Alle Ansagen sind feste Sätze ohne Namen (`src/game/phrases.ts`), damit sie sich später lokal speichern lassen; Namen stehen nur auf dem Bildschirm. Nur die erfundenen Antworten der Mitspieler sind vorher nicht bekannt. Die Sprüche kommen reihum (`src/lib/phrase-deck.ts`), auch über mehrere Abende.
+- Alle Ansagen sind feste Sätze ohne Namen (`src/game/phrases.ts`), damit sie sich später lokal speichern lassen; Namen stehen nur auf dem Bildschirm. Die Antworten zum Tippen liest er nicht vor, sie stehen nur auf dem Bildschirm. Die Sprüche kommen reihum (`src/lib/phrase-deck.ts`), auch über mehrere Abende.
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
-- Andere Stimme: `VOICE` in `src/lib/config.ts`; die Kennungen stehen in `supabase/functions/stimme/index.ts`.
+- Weitere Stimmen: in `VOICES` in `src/lib/config.ts` eintragen und mit Kennung in `supabase/functions/stimme/index.ts`.
 
 ## Intro
 

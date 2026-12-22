@@ -53,9 +53,7 @@ describe("Sprüche des Showmasters", () => {
     const known = new Set([
       ...Object.values(PHRASES).flat().flatMap(spoken),
       ...QUESTIONS.flatMap((q) => [q.prompt, /[.!?…]$/.test(q.answer) ? q.answer : `${q.answer}.`, `${q.subtitle ?? ""}.`]).flatMap(spoken),
-      ...lies.map((l) => `${l}.`),
-      ...["Die Antworten.", "Kuriositäten.", "Begriffe.", "Wahr oder falsch?", "Schätzfrage.", "Stechfrage."],
-      ..."ABCDEFGH".split("").map((l) => `Antwort ${l}.`),
+      ...["Kuriositäten.", "Begriffe.", "Wahr oder falsch?", "Schätzfrage.", "Stechfrage."],
       ...Array.from({ length: 40 }, (_, i) => `Frage ${i + 1}.`),
     ]);
     const unknown = new Set<string>();

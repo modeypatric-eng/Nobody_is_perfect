@@ -3,19 +3,18 @@ import { PHRASES, type PickPhrase } from "./phrases";
 import { CATEGORY_LABELS } from "./types";
 import { getQuestion, isEstimate, isTrueFalse } from "./questions";
 import { hashString } from "./random";
-import { optionLetter } from "./views";
-import type { GameState, Round } from "./types";
+import type { GameState } from "./types";
 
 export interface Narration {
   /** Ändert sich mit jedem neuen Auftritt. */
   key: string;
   /** Spruch des Showmasters (wird angezeigt und gesprochen). */
   showmaster: string;
-  /** Vorgelesener Text (Frage, Antworten). Leer, wenn ein Mensch vorliest. Nur die erfundenen Antworten sind nicht vorher bekannt. */
+  /** Vorgelesene Frage. Leer, wenn ein Mensch vorliest. Die Antworten stehen nur auf dem Bildschirm. */
   read: string;
   /** Alles, was die Gerätestimme spricht, in der richtigen Reihenfolge. */
   speech: string;
-  /** Frage (und Antworten) ohne Spruch, zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
+  /** Frage zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
   repeat: string;
 }
 
@@ -25,15 +24,13 @@ const pickByMoment: PickPhrase = (key, moment) => PHRASES[key][hashString(moment
 /** Mit Satzzeichen am Ende, damit jede Antwort ein eigener Satz (und eine eigene Aufnahme) bleibt. */
 const sentence = (text: string) => (/[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 const quoted = (text: string) => (/[.!?…]$/.test(text.trim()) ? `„${text.trim()}“` : `„${text.trim()}“.`);
-const readOptions = (round: Round) =>
-  `Die Antworten. ${(round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}. ${sentence(o.text)}`).join(" ")}`;
 
 /** Text für die Sprachausgabe: Auslassungspunkte werden zu Pausen, Tausenderpunkte fallen weg. */
 export function forSpeech(text: string): string {
   return text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
 }
 
-function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "speech" | "repeat"> & { readFirst?: boolean } {
+function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "speech" | "repeat"> {
   const round = state.round;
   const base = `${state.seed}:${state.phase}:${round?.number ?? 0}:${round?.revealStep ?? 0}`;
   const humanReads = Boolean(round?.readerId);
@@ -83,7 +80,9 @@ function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "sp
       return {
         key: base,
         showmaster: phrase("guessStart", base) + (humanReads ? ` ${phrase("readerAnswers", base)}` : ""),
-        read: humanReads ? "" : readOptions(round),
+        // Bewusst nicht vorlesen: Erfundene Antworten lassen sich nicht vorab aufnehmen,
+        // und nur die echte zu sprechen, würde sie verraten.
+        read: "",
       };
     }
 
@@ -106,8 +105,7 @@ function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "sp
         return {
           key: base,
           showmaster: phrase(victims >= 3 ? "fooledMany" : victims ? "fooled" : "nobodyFooled", base),
-          read: sentence(option.text),
-          readFirst: true,
+          read: "",
         };
       }
       const result = computeRoundResult(state);
@@ -151,15 +149,13 @@ function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "sp
 }
 
 export function narrate(state: GameState, phrase: PickPhrase = pickByMoment): Narration {
-  const { readFirst, ...n } = narrateParts(state, phrase);
-  const parts = readFirst ? [n.read, n.showmaster] : [n.showmaster, n.read];
-  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")), repeat: repeatText(state, n.key, phrase) };
+  const n = narrateParts(state, phrase);
+  return { ...n, speech: forSpeech([n.showmaster, n.read].filter(Boolean).join(" ")), repeat: repeatText(state, n.key, phrase) };
 }
 
 function repeatText(state: GameState, moment: string, phrase: PickPhrase): string {
   const round = state.round;
   if (!round || round.readerId || (state.phase !== "bluffing" && state.phase !== "guessing")) return "";
   const q = getQuestion(round.questionId);
-  const options = state.phase === "guessing" && !isTrueFalse(q) && !isEstimate(q) ? ` ${readOptions(round)}` : "";
-  return forSpeech(`${phrase("repeat", moment)} ${q.prompt}${options}`);
+  return forSpeech(`${phrase("repeat", moment)} ${q.prompt}`);
 }

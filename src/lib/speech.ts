@@ -1,12 +1,32 @@
 /**
- * Stimme des Showmasters. Zuerst ElevenLabs („Kalle“) über die Supabase-Funktion „stimme“,
+ * Stimme des Showmasters. Zuerst ElevenLabs über die Supabase-Funktion „stimme“,
  * die jeden Satz einmal erzeugt und speichert. Klappt das nicht (kein Netz, kein Guthaben),
  * spricht die Gerätestimme (Web Speech API). Die Oberfläche ruft nur speak() und stop() auf.
  */
-import { SUPABASE_KEY, SUPABASE_URL, VOICE } from "./config";
+import { DEFAULT_VOICE, SUPABASE_KEY, SUPABASE_URL, VOICES, type VoiceId } from "./config";
 
 const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/stimme`;
 const REQUEST_TIMEOUT_MS = 8000;
+const VOICE_KEY = "bluffspiel:showmaster";
+
+/** Am Spieltisch gewählte Stimme, bleibt in diesem Browser gespeichert. */
+export function loadVoice(): VoiceId {
+  try {
+    const saved = localStorage.getItem(VOICE_KEY);
+    if (saved && Object.hasOwn(VOICES, saved)) return saved as VoiceId;
+  } catch {
+    // Kein Speicher: Standardstimme.
+  }
+  return DEFAULT_VOICE;
+}
+
+export function saveVoice(voice: VoiceId): void {
+  try {
+    localStorage.setItem(VOICE_KEY, voice);
+  } catch {
+    // Dann gilt die Standardstimme.
+  }
+}
 
 export function speechAvailable(): boolean {
   return typeof window !== "undefined" && ("speechSynthesis" in window || "Audio" in window);
@@ -62,7 +82,9 @@ const urlCache = new Map<string, Promise<string | null>>();
 let elevenDisabled = false;
 
 function fetchUrl(sentence: string): Promise<string | null> {
-  const cached = urlCache.get(sentence);
+  const voice = loadVoice();
+  const cacheKey = `${voice}|${sentence}`;
+  const cached = urlCache.get(cacheKey);
   if (cached) return cached;
   const promise = (async () => {
     if (elevenDisabled) return null;
@@ -72,7 +94,7 @@ function fetchUrl(sentence: string): Promise<string | null> {
       const res = await fetch(FUNCTION_URL, {
         method: "POST",
         headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ text: sentence, voice: VOICE }),
+        body: JSON.stringify({ text: sentence, voice }),
         signal: controller.signal,
       });
       if (!res.ok) {
@@ -93,9 +115,9 @@ function fetchUrl(sentence: string): Promise<string | null> {
       clearTimeout(timer);
     }
   })();
-  urlCache.set(sentence, promise);
+  urlCache.set(cacheKey, promise);
   // Fehlschläge nicht dauerhaft merken.
-  promise.then((url) => url || urlCache.delete(sentence));
+  promise.then((url) => url || urlCache.delete(cacheKey));
   return promise;
 }
 

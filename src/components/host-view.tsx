@@ -14,7 +14,8 @@ import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
 import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
 import { createPhraseDeck } from "@/lib/phrase-deck";
-import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
+import { VOICES, type VoiceId } from "@/lib/config";
+import { loadVoice, saveVoice, speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
 import { Intro } from "./intro";
 import { InvitePanel } from "./invite";
@@ -302,6 +303,7 @@ function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: A
               </Toggle>
             </div>
           </fieldset>
+          {speechAvailable() && <VoicePicker />}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm text-white/60">Spiellänge</legend>
             <div className="flex gap-2">
@@ -343,6 +345,34 @@ function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: A
         </div>
       </section>
     </div>
+  );
+}
+
+/** Ein Spruch aus dem Spiel, damit die Probe keine zusätzliche Aufnahme braucht. */
+const VOICE_SAMPLE = PHRASES.greeting[PHRASES.greeting.length - 1];
+
+/** Wählt die Stimme des Showmasters und spielt sie gleich zur Probe. */
+function VoicePicker() {
+  const [voice, setVoice] = useState(loadVoice);
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm text-white/60">Stimme des Showmasters</legend>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(VOICES) as VoiceId[]).map((id) => (
+          <Toggle
+            key={id}
+            active={voice === id}
+            onClick={() => {
+              saveVoice(id);
+              setVoice(id);
+              void speak(VOICE_SAMPLE);
+            }}
+          >
+            {VOICES[id]}
+          </Toggle>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
