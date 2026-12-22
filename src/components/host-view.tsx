@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { MIN_PLAYERS, canJoin, createGame, reduce, validateName } from "@/game/engine";
+import { MIN_PLAYERS, canJoin, createGame, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
 import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicState } from "@/game/views";
@@ -19,7 +19,7 @@ const storageKey = (roomId: string) => `bluffspiel:tisch:${roomId}`;
 function loadState(roomId: string): GameState {
   try {
     const saved = localStorage.getItem(storageKey(roomId));
-    if (saved) return JSON.parse(saved) as GameState;
+    if (saved) return restoreGame(JSON.parse(saved) as GameState);
   } catch {
     // Kaputter Speicherstand: neu beginnen.
   }
@@ -217,9 +217,9 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
             <legend className="mb-2 text-sm text-white/60">Spiellänge</legend>
             <div className="flex gap-2">
               <Toggle active={perCategory === 1} onClick={() => dispatch({ type: "settings", settings: { perCategory: 1 } })}>
-                Kurz (4 Fragen)
+                Kurz (3 Fragen)
               </Toggle>
-              <Toggle active={perCategory === 3} onClick={() => dispatch({ type: "settings", settings: { perCategory: 3 } })}>
+              <Toggle active={perCategory === 4} onClick={() => dispatch({ type: "settings", settings: { perCategory: 4 } })}>
                 Ganz (12 Fragen)
               </Toggle>
             </div>
