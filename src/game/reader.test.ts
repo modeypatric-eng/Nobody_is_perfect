@@ -13,9 +13,10 @@ function started(): GameState {
 }
 
 describe("menschlicher Spielleiter", () => {
-  it("wird vom Showmaster mit Namen angesagt", () => {
+  it("wird vom Showmaster ohne Namen angesagt", () => {
     expect(started().round!.readerId).toBe("a");
-    expect(narrate(started()).speech).toContain("Spielleiter ist jetzt Anna.");
+    expect(narrate(started()).speech).toContain("Spielleiter");
+    expect(narrate(started()).speech).not.toContain("Anna");
   });
 
   it("startet und stoppt die Uhr, andere Spieler dürfen das nicht", () => {

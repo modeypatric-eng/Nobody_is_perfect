@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createGame, reduce } from "./engine";
 import { formatEstimate, parseEstimate } from "./estimate";
 import { narrate } from "./narration";
+import { PHRASES } from "./phrases";
 import { QUESTIONS, getQuestion } from "./questions";
 import type { GameState, ReaderMode } from "./types";
 import { toPrivateState, toPublicState } from "./views";
@@ -32,7 +33,7 @@ describe("Schätzfragen", () => {
     s = reduce(guess(s, "p4", 9000), { type: "tick", now: 1 });
     expect(s.phase).toBe("reveal");
     expect(toPublicState(s).round!.estimates!.map((e) => e.playerId)).toEqual(["p2", "p3", "p1", "p4"]);
-    expect(narrate(s).showmaster).toContain("Bernd");
+    expect(PHRASES.bestEstimate.some((line) => narrate(s).showmaster.endsWith(line))).toBe(true);
     s = reduce(s, { type: "tick", now: 60_000 });
     expect(s.phase).toBe("scores");
     expect(pointsOf(s)).toEqual({ p1: 0, p2: 1, p3: 0, p4: 0 });

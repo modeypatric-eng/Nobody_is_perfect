@@ -30,6 +30,7 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 - Der Showmaster spricht mit der ElevenLabs-Stimme „Kalle“ (braucht ein ElevenLabs-Abo, sonst spricht die Gerätestimme). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
 - Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
+- Alle Ansagen sind feste Sätze ohne Namen (`src/game/phrases.ts`), damit sie sich später lokal speichern lassen; Namen stehen nur auf dem Bildschirm. Nur die erfundenen Antworten der Mitspieler sind vorher nicht bekannt. Die Sprüche kommen reihum (`src/lib/phrase-deck.ts`), auch über mehrere Abende.
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
 - Andere Stimme: `VOICE` in `src/lib/config.ts`; die Kennungen stehen in `supabase/functions/stimme/index.ts`.
 

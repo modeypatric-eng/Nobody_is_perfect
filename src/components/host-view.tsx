@@ -5,6 +5,7 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { canJoin, createGame, minPlayers, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
+import { PHRASES } from "@/game/phrases";
 import { CATEGORY_LABELS, type Action, type GameState, type Player } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicRound, type PublicState } from "@/game/views";
 import { formatEstimate } from "@/game/estimate";
@@ -12,6 +13,7 @@ import { CATEGORY_ORDER, QUESTIONS } from "@/game/questions";
 import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
 import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
+import { createPhraseDeck } from "@/lib/phrase-deck";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
 import { Intro } from "./intro";
@@ -119,7 +121,8 @@ export function HostView() {
 function HostTable({ raum }: { raum: string }) {
   const { state, dispatch } = useHostGame(raum);
   const pub = useMemo(() => toPublicState(state), [state]);
-  const narration = useMemo(() => narrate(state), [state]);
+  const [pickPhrase] = useState(() => createPhraseDeck(localStorage));
+  const narration = useMemo(() => narrate(state, pickPhrase), [state, pickPhrase]);
   const [voiceOn, setVoiceOn] = useState(true);
   const [musicOn, setMusicOn] = useState(loadMusicOn);
   const [introOn, setIntroOn] = useState(false);
@@ -676,7 +679,7 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
                     setNotice("Oh nein, die bleibt schön drin! Warum, sehen Sie gleich.");
                   } else {
                     dispatch({ type: "reject", optionId: o.id });
-                    setNotice("Weg damit! Diese Antwort hat die Jury nicht überlebt.");
+                    setNotice(PHRASES.rejected[rejected.length % PHRASES.rejected.length]);
                   }
                   return;
                 }
