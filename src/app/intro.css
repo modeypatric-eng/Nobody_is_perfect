@@ -170,6 +170,9 @@
   font-size: min(12vw, 24vh);
   text-align: center;
 }
+.intro-welcome {
+  animation: intro-slam 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) var(--at) both;
+}
 .intro-question {
   position: relative;
   display: flex;
@@ -290,6 +293,7 @@
   }
   .intro-player,
   .intro-slam,
+  .intro-welcome,
   .intro-question span,
   .intro-nobody > span,
   .intro-perfect,

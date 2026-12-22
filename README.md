@@ -34,7 +34,7 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Intro
 
-Nach „Spiel starten“ läuft am Spieltisch ein 13 Sekunden langes Comic-Intro mit Jingle (`src/components/intro.tsx`, `src/app/intro.css`): Vorhang, alle Mitspieler mit Namen und Tier, die Kategorien, dann der Titel. Es lässt sich überspringen; das Spiel beginnt erst danach. Die Zeiten sind auf `public/musik/intro.mp3` abgestimmt (Anfang und Schluss von `begriffe`), bei einem anderen Jingle müssen `BAR`, `BEAT` und `END` angepasst werden.
+Nach „Spiel starten“ läuft am Spieltisch ein knapp 17 Sekunden langes Comic-Intro mit Jingle (`src/components/intro.tsx`, `src/app/intro.css`): Vorhang, alle Mitspieler mit Namen und Tier, die Kategorien, dann der Titel. Es lässt sich überspringen; das Spiel beginnt erst danach. Die Zeiten sind auf `public/musik/intro.mp3` abgestimmt, bei einem anderen Jingle müssen die Konstanten oben in `intro.tsx` angepasst werden.
 
 ## Musik
 
