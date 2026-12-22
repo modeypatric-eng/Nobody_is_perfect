@@ -23,6 +23,11 @@ export const PHRASES = {
     "Wahr oder falsch? Hier hilft kein Bluff, nur Bauchgefühl.",
     "Diesmal wird nicht gelogen, nur geraten. Wahr oder falsch?",
   ],
+  estimateStart: [
+    "Jetzt wird geschätzt! Wer am nächsten dran ist, bekommt den Punkt.",
+    "Keine Lügen, nur Zahlen. Schätzen Sie, so gut Sie können!",
+  ],
+  noEstimates: ["Geschätzt hat leider niemand. Mutig, auf seine Art."],
   fooled: [
     "Applaus für {name}! Frei erfunden und trotzdem gekauft.",
     "Diese Erfindung stammt von {name}. Und sie hat Abnehmer gefunden!",

@@ -69,11 +69,11 @@ describe("Lobby", () => {
     expect(reduce(lobby(["Anna", "Bernd", "Clara"]), { type: "start", now: NOW }).phase).not.toBe("lobby");
   });
 
-  it("stellt 12 Fragen, je vier pro Kategorie", () => {
+  it("stellt 16 Fragen, je vier pro Kategorie", () => {
     const s = reduce(lobby(), { type: "start", now: NOW });
-    expect(s.questionOrder).toHaveLength(12);
+    expect(s.questionOrder).toHaveLength(16);
     const cats = s.questionOrder.map((id) => getQuestion(id).category);
-    for (const c of ["kuriositaeten", "begriffe", "wahrfalsch"]) {
+    for (const c of ["kuriositaeten", "begriffe", "wahrfalsch", "schaetzfragen"]) {
       expect(cats.filter((x) => x === c)).toHaveLength(4);
     }
   });
@@ -303,7 +303,7 @@ describe("Spielende", () => {
     let base = lobby();
     base = reduce(base, { type: "settings", settings: { perCategory: 1 } });
     let s = reduce(base, { type: "start", now: NOW });
-    expect(s.questionOrder).toHaveLength(3);
+    expect(s.questionOrder).toHaveLength(4);
     // Alle haben 0 Punkte → kein Gleichstand an der Spitze (keine Führung), also Finale.
     s = playToEnd(s);
     expect(s.phase).toBe("final");
@@ -380,19 +380,18 @@ describe("Punktestand", () => {
 describe("Gedächtnis für gestellte Fragen", () => {
   it("wiederholt nichts, solange jede Kategorie neue Fragen hat, danach die ältesten zuerst", () => {
     const asked: string[] = [];
-    for (let game = 0; game < 10; game++) {
+    for (let game = 0; game < 8; game++) {
       const s = reduce({ ...lobby(), seed: game + 1 }, { type: "start", now: NOW, asked });
-      expect(s.questionOrder).toHaveLength(12);
+      expect(s.questionOrder).toHaveLength(16);
       expect(s.questionOrder.filter((id) => asked.includes(id))).toEqual([]);
       asked.push(...s.questionOrder);
     }
-    // Nach 10 ganzen Spielen sind nur noch 2 Kuriositäten neu.
+    // Nach 8 ganzen Spielen sind noch 2 von 34 Schätzfragen neu, dazu kommen die ältesten.
     const s = reduce(lobby(), { type: "start", now: NOW, asked });
-    expect(s.questionOrder.filter((id) => !asked.includes(id))).toHaveLength(2);
-    for (const category of ["begriffe", "wahrfalsch"]) {
-      const ofCategory = (ids: string[]) => ids.filter((id) => getQuestion(id).category === category);
-      expect(ofCategory(s.questionOrder)).toEqual(ofCategory(asked).slice(0, 4));
-    }
+    const estimates = (ids: string[]) => ids.filter((id) => getQuestion(id).category === "schaetzfragen");
+    const next = estimates(s.questionOrder);
+    expect(next.slice(0, 2).some((id) => asked.includes(id))).toBe(false);
+    expect(next.slice(2)).toEqual(estimates(asked).slice(0, 2));
   });
 
   it("nimmt auch für das Stechen zuerst neue Fragen", () => {

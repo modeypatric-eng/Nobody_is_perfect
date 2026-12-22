@@ -1,4 +1,5 @@
-import { CATEGORY_ORDER, QUESTIONS, getQuestion, hasQuestion, isTrueFalse } from "./questions";
+import { CATEGORY_ORDER, QUESTIONS, getQuestion, hasQuestion, isBluff, isEstimate, isTrueFalse } from "./questions";
+import { isValidEstimate, rankEstimates } from "./estimate";
 import { mulberry32, shuffle } from "./random";
 import { isSameAnswer } from "./similarity";
 import type {
@@ -26,12 +27,15 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** So lange bleibt die aufgedeckte Wahrheit stehen, dann kommt der Punktestand von selbst. */
 export const AUTO_SCORES_SECONDS = 10;
+/** Bei Schätzfragen gibt es mehr zu lesen: alle Schätzungen auf einmal. */
+export const ESTIMATE_REVEAL_SECONDS = 15;
 
 export const POINTS = {
   correctGuess: 2,
   perFooled: 3,
   knewTruth: 2,
   trueFalseCorrect: 2,
+  closestEstimate: 1,
 } as const;
 
 export function createGame(roomId: string, seed: number): GameState {
@@ -68,7 +72,7 @@ export function totalRounds(state: GameState): number {
 
 export function eligibleBluffers(state: GameState): string[] {
   const round = state.round;
-  if (!round || isTrueFalse(getQuestion(round.questionId))) return [];
+  if (!round || !isBluff(getQuestion(round.questionId))) return [];
   return state.players.map((p) => p.id).filter((id) => id !== round.readerId);
 }
 
@@ -141,10 +145,10 @@ export function buildQuestionOrder(
     order.push(...block.map((q) => q.id));
   }
   const used = new Set(order);
-  // Stechfragen: übrige Bluff-Fragen zuerst, dann übrige Wahr/Falsch-Karten.
+  // Stechfragen: übrige Bluff-Fragen zuerst, dann der Rest.
   const rest = pool.filter((q) => !used.has(q.id));
-  const tiebreakPool = mix(rest.filter((q) => !isTrueFalse(q)))
-    .concat(mix(rest.filter(isTrueFalse)))
+  const tiebreakPool = mix(rest.filter(isBluff))
+    .concat(mix(rest.filter((q) => !isBluff(q))))
     .map((q) => q.id);
   return { order, tiebreakPool };
 }
@@ -163,7 +167,7 @@ function startRound(state: GameState, questionId: string, isTiebreak: boolean, n
     state.settings.readerMode === "mensch" && state.players.length
       ? state.players[(number - 1) % state.players.length].id
       : null;
-  const tf = isTrueFalse(q);
+  const bluff = isBluff(q);
   const round: Round = {
     number,
     questionId,
@@ -171,16 +175,17 @@ function startRound(state: GameState, questionId: string, isTiebreak: boolean, n
     readerId,
     bluffs: {},
     knewTruth: [],
-    options: tf ? trueFalseOptions(q) : null,
+    options: isTrueFalse(q) ? trueFalseOptions(q) : null,
     votes: {},
-    deadline: now + (tf ? state.settings.guessSeconds : state.settings.bluffSeconds) * 1000,
+    estimates: {},
+    deadline: now + (bluff ? state.settings.bluffSeconds : state.settings.guessSeconds) * 1000,
     returned: [],
     rejected: [],
     revealOrder: [],
     revealStep: -1,
     result: null,
   };
-  return { ...state, phase: tf ? "guessing" : "bluffing", round };
+  return { ...state, phase: bluff ? "bluffing" : "guessing", round };
 }
 
 /** Fasst fast gleiche Bluffs zusammen und mischt sie mit der Wahrheit. */
@@ -225,8 +230,11 @@ function goGuessing(state: GameState, now: number): GameState {
 
 function goReveal(state: GameState, now: number): GameState {
   const round = state.round!;
-  const tf = isTrueFalse(getQuestion(round.questionId));
-  if (tf) {
+  const q = getQuestion(round.questionId);
+  if (isEstimate(q)) {
+    return { ...state, phase: "reveal", round: { ...round, deadline: now + ESTIMATE_REVEAL_SECONDS * 1000, revealStep: 0 } };
+  }
+  if (isTrueFalse(q)) {
     const truth = round.options!.find((o) => o.isTruth)!;
     return {
       ...state,
@@ -333,6 +341,14 @@ export function computeRoundResult(state: GameState): RoundResult {
     perPlayer[id].points += POINTS.knewTruth;
   }
 
+  if (isEstimate(q)) {
+    for (const { playerId, winner } of rankEstimates(q, round.estimates ?? {})) {
+      if (!winner || !perPlayer[playerId]) continue;
+      perPlayer[playerId].correct = true;
+      perPlayer[playerId].points += POINTS.closestEstimate;
+    }
+  }
+
   const guessers = eligibleGuessers(state);
   const allCorrect = guessers.length >= 2 && guessers.every((id) => perPlayer[id]?.correct);
   const after: Record<string, number> = { ...state.scores };
@@ -367,7 +383,9 @@ function allBluffed(state: GameState): boolean {
 }
 
 function allVoted(state: GameState): boolean {
-  return eligibleGuessers(state).every((id) => Boolean(state.round!.votes[id]));
+  const round = state.round!;
+  const done = isEstimate(getQuestion(round.questionId)) ? (round.estimates ?? {}) : round.votes;
+  return eligibleGuessers(state).every((id) => id in done);
 }
 
 // ---------------------------------------------------------------- Reducer
@@ -454,6 +472,13 @@ export function reduce(state: GameState, action: Action): GameState {
       const option = round.options.find((o) => o.id === action.optionId);
       if (!option || option.authors.includes(action.playerId)) return state;
       return { ...state, round: { ...round, votes: { ...round.votes, [action.playerId]: option.id } } };
+    }
+
+    case "estimate": {
+      const round = state.round;
+      if (state.phase !== "guessing" || !round || !isEstimate(getQuestion(round.questionId))) return state;
+      if (!eligibleGuessers(state).includes(action.playerId) || !isValidEstimate(action.value)) return state;
+      return { ...state, round: { ...round, estimates: { ...round.estimates, [action.playerId]: action.value } } };
     }
 
     case "merge": {

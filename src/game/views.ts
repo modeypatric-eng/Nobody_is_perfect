@@ -1,5 +1,6 @@
 import { eligibleBluffers, eligibleGuessers, totalRounds } from "./engine";
-import { getQuestion, isTrueFalse } from "./questions";
+import { rankEstimates, type RankedEstimate } from "./estimate";
+import { getQuestion, isEstimate, isTrueFalse } from "./questions";
 import type { Category, GameState, Phase, Player, RoundResult, Settings, Source } from "./types";
 
 /** Was alle sehen dürfen. Enthält nie die Wahrheit vor der Auflösung. */
@@ -28,6 +29,11 @@ export interface PublicRound {
   subtitle?: string;
   prompt: string;
   isTrueFalse: boolean;
+  isEstimate: boolean;
+  /** Einheit der Schätzfrage. Fehlt bei Jahreszahlen. */
+  unit?: string;
+  /** Alle Schätzungen, die beste zuerst. Erst bei der Auflösung gesetzt. */
+  estimates: RankedEstimate[] | null;
   readerId: string | null;
   deadline: number | null;
   bluffers: string[];
@@ -47,7 +53,7 @@ export interface PublicRound {
 export interface PrivateState {
   playerId: string;
   isReader: boolean;
-  /** Nur für den menschlichen Vorleser bei Bluff-Fragen. */
+  /** Nur für den menschlichen Vorleser bei Bluff- und Schätzfragen. */
   readerAnswer: { answer: string; source: Source } | null;
   myBluff: string | null;
   knewTruth: boolean;
@@ -55,6 +61,7 @@ export interface PrivateState {
   canGuess: boolean;
   ownOptionIds: string[];
   myVote: string | null;
+  myEstimate: number | null;
   /** Der Vorleser hat den Bluff zurückgegeben, ein neuer fehlt noch. */
   mustRedo: boolean;
   /** Nur für den menschlichen Vorleser beim Bluffen: die eingegangenen Bluffs. */
@@ -86,7 +93,8 @@ export function toPublicState(state: GameState): PublicState {
           .map(([voter]) => voter),
         isTruth: o.isTruth,
       }));
-    const truthShown = revealed.some((r) => r.isTruth);
+    const estimate = isEstimate(q);
+    const truthShown = estimate ? showReveal || afterReveal : revealed.some((r) => r.isTruth);
     publicRound = {
       number: round.number,
       isTiebreak: round.isTiebreak,
@@ -94,12 +102,15 @@ export function toPublicState(state: GameState): PublicState {
       subtitle: q.subtitle,
       prompt: q.prompt,
       isTrueFalse: isTrueFalse(q),
+      isEstimate: estimate,
+      unit: q.unit,
+      estimates: estimate && truthShown ? rankEstimates(q, round.estimates ?? {}) : null,
       readerId: round.readerId,
       deadline: round.deadline,
       bluffers: eligibleBluffers(state),
       bluffedIds: Object.keys(round.bluffs),
       guessers: eligibleGuessers(state),
-      votedIds: Object.keys(round.votes),
+      votedIds: Object.keys(estimate ? (round.estimates ?? {}) : round.votes),
       options:
         state.phase === "guessing" || (state.phase === "reveal" && round.revealStep === -1)
           ? options.map((o) => ({ id: o.id, text: o.text }))
@@ -134,6 +145,7 @@ export function toPrivateState(state: GameState, playerId: string): PrivateState
     canGuess: false,
     ownOptionIds: [],
     myVote: null,
+    myEstimate: null,
     mustRedo: false,
     readerBluffs: [],
   };
@@ -150,6 +162,7 @@ export function toPrivateState(state: GameState, playerId: string): PrivateState
     canGuess: state.phase === "guessing" && eligibleGuessers(state).includes(playerId),
     ownOptionIds: (round.options ?? []).filter((o) => o.authors.includes(playerId)).map((o) => o.id),
     myVote: round.votes[playerId] ?? null,
+    myEstimate: round.estimates?.[playerId] ?? null,
     mustRedo: state.phase === "bluffing" && (round.returned ?? []).includes(playerId) && !round.bluffs[playerId],
     readerBluffs:
       isReader && state.phase === "bluffing"
