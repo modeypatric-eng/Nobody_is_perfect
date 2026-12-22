@@ -1,0 +1,11 @@
+{
+  // Cloudflare liefert nur die fertigen Seiten aus out/ aus, ohne eigenen Server-Code.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Muss so heißen wie das Projekt bei Cloudflare.
+  "name": "nobody-is-perfect",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
