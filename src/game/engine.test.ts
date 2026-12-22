@@ -38,6 +38,7 @@ function startWith(questionId: string, base = lobby()): GameState {
     round: {
       ...s.round!,
       questionId,
+      deadline: NOW + (tf ? s.settings.guessSeconds : s.settings.bluffSeconds) * 1000,
       options: tf
         ? [
             { id: "wahr", text: "Wahr", authors: [], isTruth: getQuestion(questionId).isTrue === true },
