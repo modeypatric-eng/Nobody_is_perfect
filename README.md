@@ -22,7 +22,7 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Spieltisch zeigt einen QR-Code; Einladung auch per Mail, Teilen oder Link kopieren
 - Verbindung über Supabase Realtime Broadcast (öffentliche Kanäle, keine Tabellen): ein Kanal pro Tisch, ein privater Kanal pro Spieler
 - Derselbe Link bringt einen Spieler nach Abbruch oder Neuladen mit Punktestand zurück (ID im Browser gespeichert)
-- Live über Cloudflare Workers als statischer Export (`wrangler.jsonc`): Jede Änderung auf `main` geht automatisch online. `netlify.toml` gehört zur alten Netlify-Seite und fällt weg, sobald sie gelöscht ist
+- Live unter https://nobody-is-perfect.p-modey.workers.dev über Cloudflare Workers als statischer Export (`wrangler.jsonc`): Jede Änderung auf `main` geht automatisch online
 
 Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nur Tabs im selben Browser.
 
