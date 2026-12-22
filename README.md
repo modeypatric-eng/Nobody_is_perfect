@@ -27,10 +27,10 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 
 ## Stand: Etappe 3 (Showmaster mit Stimme)
 
-- Der Showmaster spricht mit der ElevenLabs-Stimme „Adam“ (kostenlos). Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
+- Die Stimme des Showmasters wird am Spieltisch unter „Einstellungen“ gewählt: „Kalle“ (Standard), „Mad Professor“ oder „Adam“. Kalle und Mad Professor brauchen ein ElevenLabs-Abo, Adam nicht. Die Supabase-Funktion `stimme` (supabase/functions/stimme) holt jeden Satz einmal von ElevenLabs und speichert ihn im öffentlichen Bucket `stimme`; danach kostet er kein Guthaben mehr.
 - Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
-- Andere Stimme: `NEXT_PUBLIC_VOICE` (adam, george, kalle; kalle braucht ein ElevenLabs-Abo).
+- Weitere Stimmen: in `VOICES` in `src/lib/config.ts` und in `supabase/functions/stimme/index.ts` eintragen.
 
 ## Intro
 
