@@ -14,6 +14,7 @@ import { randomSeed } from "@/lib/ids";
 import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
+import { Intro } from "./intro";
 import { InvitePanel } from "./invite";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading, PlayerChip } from "./ui";
@@ -120,7 +121,9 @@ function HostTable({ raum }: { raum: string }) {
   const narration = useMemo(() => narrate(state), [state]);
   const [voiceOn, setVoiceOn] = useState(true);
   const [musicOn, setMusicOn] = useState(loadMusicOn);
+  const [introOn, setIntroOn] = useState(false);
   const spokenKey = useRef<string | null>(null);
+  const clockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const roundNumber = state.round?.number ?? 0;
   const phase = state.phase;
@@ -131,7 +134,8 @@ function HostTable({ raum }: { raum: string }) {
   /** Spricht und startet danach die Uhr. Bleibt die Stimme hängen, startet sie nach großzügiger Wartezeit trotzdem. */
   const announce = useCallback(
     (text: string) => {
-      setTimeout(startClock, 15_000 + text.length * 100);
+      clearTimeout(clockTimer.current);
+      clockTimer.current = setTimeout(startClock, 15_000 + text.length * 100);
       duckMusic(true);
       void speak(text).then((finished) => {
         if (!finished) return;
@@ -142,15 +146,22 @@ function HostTable({ raum }: { raum: string }) {
     [startClock],
   );
 
+  const { key: narrationKey, speech } = narration;
   useEffect(() => {
     if (!voiceOn) {
       startClock();
       return;
     }
-    if (spokenKey.current === narration.key) return;
-    spokenKey.current = narration.key;
-    announce(narration.speech);
-  }, [narration, voiceOn, announce, startClock]);
+    if (spokenKey.current === narrationKey) return;
+    spokenKey.current = narrationKey;
+    announce(speech);
+  }, [narrationKey, speech, voiceOn, announce, startClock]);
+
+  /** Hält die Uhr an und stellt die Frage noch einmal, auch bei ausgeschalteter Stimme. Danach läuft die Restzeit weiter. */
+  const repeatQuestion = () => {
+    dispatch({ type: "pauseClock", now: Date.now() });
+    if (narration.repeat) announce(narration.repeat);
+  };
 
   // Musik läuft genau so lange wie die Uhr beim Bluffen und Tippen.
   useEffect(() => {
@@ -168,6 +179,10 @@ function HostTable({ raum }: { raum: string }) {
 
   const now = () => Date.now();
   const advance = () => dispatch({ type: "advance", now: now() });
+  const startGame = () => {
+    setIntroOn(false);
+    dispatch({ type: "start", now: now(), asked: loadAsked() });
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-6">
@@ -211,7 +226,7 @@ function HostTable({ raum }: { raum: string }) {
             🎤
           </span>
           <p className="text-lg italic text-white/90">{narration.showmaster}</p>
-          {voiceOn && (
+          {voiceOn && !narration.repeat && (
             <button
               className="ml-auto text-sm text-white/50 hover:text-white"
               onClick={() => announce(narration.speech)}
@@ -223,15 +238,16 @@ function HostTable({ raum }: { raum: string }) {
         </div>
       )}
 
-      {pub.phase === "lobby" && <Lobby state={state} dispatch={dispatch} />}
+      {pub.phase === "lobby" && <Lobby state={state} dispatch={dispatch} onStart={() => setIntroOn(true)} />}
+      {introOn && <Intro players={state.players} sound={musicOn} onDone={startGame} />}
       {pub.round && pub.phase !== "lobby" && (
-        <RoundView pub={pub} state={state} dispatch={dispatch} onAdvance={advance} />
+        <RoundView pub={pub} state={state} dispatch={dispatch} onAdvance={advance} onRepeat={repeatQuestion} onResume={startClock} />
       )}
     </div>
   );
 }
 
-function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) => void }) {
+function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: Action) => void; onStart: () => void }) {
   const link = `${window.location.origin}/spiel?raum=${state.roomId}`;
   const { readerMode, perCategory, testMode = false } = state.settings;
   const needed = minPlayers(state.settings);
@@ -307,7 +323,7 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
         <div className="flex items-center gap-4">
           <Button
             disabled={state.players.length < needed}
-            onClick={() => dispatch({ type: "start", now: Date.now(), asked: loadAsked() })}
+            onClick={onStart}
             className="text-lg"
           >
             Spiel starten
@@ -378,11 +394,15 @@ function RoundView({
   state,
   dispatch,
   onAdvance,
+  onRepeat,
+  onResume,
 }: {
   pub: PublicState;
   state: GameState;
   dispatch: (a: Action) => void;
   onAdvance: () => void;
+  onRepeat: () => void;
+  onResume: () => void;
 }) {
   const round = pub.round!;
   const players = pub.players;
@@ -390,6 +410,10 @@ function RoundView({
   const reader = round.readerId ? players.find((p) => p.id === round.readerId) : null;
   const category = round.subtitle ? `${CATEGORY_LABELS[round.category]} · ${round.subtitle}` : CATEGORY_LABELS[round.category];
   const roundLabel = round.isTiebreak ? "Stechfrage" : `Frage ${round.number} von ${pub.totalRounds}`;
+
+  // Liest ein Mensch vor, hält der Knopf nur die Uhr an, bis er fertig ist.
+  const paused = state.round?.remainingMs !== undefined;
+  const showRepeat = pub.phase === "bluffing" || pub.phase === "guessing";
 
   if (pub.phase === "final") return <Final pub={pub} dispatch={dispatch} />;
 
@@ -405,6 +429,18 @@ function RoundView({
           </span>
         </div>
         <p className="text-3xl font-bold leading-snug md:text-4xl">{round.prompt}</p>
+        {showRepeat && (
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {paused && reader ? (
+              <Button onClick={onResume}>▶ Uhr weiterlaufen lassen</Button>
+            ) : (
+              <Button variant="secondary" onClick={onRepeat}>
+                {reader ? "⏸ Uhr anhalten und Frage wiederholen" : "🔁 Frage wiederholen"}
+              </Button>
+            )}
+            {paused && <span className="text-sm text-white/60">Die Uhr ist so lange angehalten.</span>}
+          </div>
+        )}
       </section>
 
       {pub.phase === "bluffing" && (

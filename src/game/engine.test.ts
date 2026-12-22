@@ -225,6 +225,19 @@ describe("Eine Bluff-Runde", () => {
     expect(s.round!.deadline).toBe(NOW + 12_000 + seconds * 1000);
     expect(reduce(s, { ...clock, now: NOW + 40_000 })).toBe(s);
   });
+
+  it("hält die Uhr zum Wiederholen der Frage an und läuft mit der Restzeit weiter", () => {
+    let s = startWith("b-glabella");
+    s = reduce(s, { type: "pauseClock", now: NOW + 30_000 });
+    expect(s.round!.deadline).toBeNull();
+    expect(reduce(s, { type: "tick", now: NOW + 500_000 })).toBe(s);
+    s = reduce(s, { type: "startClock", round: 1, phase: "bluffing", now: NOW + 40_000 });
+    expect(s.round!.deadline).toBe(NOW + 100_000);
+    // Die nächste Phase hat wieder ihre volle Zeit, auch wenn in der Pause weitergeschaltet wurde.
+    s = apply(s, { type: "pauseClock", now: NOW + 50_000 }, { type: "advance", now: NOW + 51_000 });
+    s = reduce(s, { type: "startClock", round: 1, phase: "guessing", now: NOW + 60_000 });
+    expect(s.round!.deadline).toBe(NOW + 105_000);
+  });
 });
 
 describe("Vorleser", () => {

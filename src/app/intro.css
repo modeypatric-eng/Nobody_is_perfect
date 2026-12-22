@@ -1,0 +1,308 @@
+/* Intro am Spieltisch. Zeiten kommen als Variablen aus components/intro.tsx. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  background: #0f0c29;
+  color: #fff;
+  user-select: none;
+  --ink: #1e1035;
+}
+
+.intro-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation:
+    intro-show 1ms linear var(--in) both,
+    intro-hide 1ms linear var(--out) forwards;
+}
+@keyframes intro-show {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@keyframes intro-hide {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Hintergründe */
+.intro-rays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 250vmax;
+  height: 250vmax;
+  margin: -125vmax;
+  background: repeating-conic-gradient(var(--a) 0 10deg, var(--b) 10deg 20deg);
+  animation: intro-spin 40s linear infinite;
+}
+@keyframes intro-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.intro-dots {
+  position: absolute;
+  inset: 0;
+}
+.intro-dots::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgb(0 0 0 / 0.18) 30%, transparent 32%) 0 0 / 3vmax 3vmax;
+  mask-image: linear-gradient(135deg, #000, transparent 60%);
+}
+
+/* Vorhang */
+.intro-curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  background: repeating-linear-gradient(90deg, #7f1d1d 0 2vw, #b91c1c 3vw, #dc2626 4vw, #7f1d1d 6vw);
+  box-shadow: 0 0 4vw rgb(0 0 0 / 0.6);
+  animation: 0.7s cubic-bezier(0.7, 0, 0.3, 1) var(--at) both;
+}
+.intro-curtain-left {
+  left: 0;
+  animation-name: intro-open-left;
+}
+.intro-curtain-right {
+  right: 0;
+  animation-name: intro-open-right;
+}
+@keyframes intro-open-left {
+  to {
+    transform: translateX(-105%);
+  }
+}
+@keyframes intro-open-right {
+  to {
+    transform: translateX(105%);
+  }
+}
+
+/* Mitspieler */
+.intro-cast {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em 0.5em;
+  max-width: 92vw;
+}
+.intro-cast-large {
+  font-size: min(11vw, 20vh);
+}
+.intro-cast-medium {
+  font-size: min(6.5vw, 13vh);
+}
+.intro-cast-small {
+  font-size: min(4.5vw, 8vh);
+}
+.intro-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: intro-pop 0.45s cubic-bezier(0.2, 1.8, 0.4, 1) var(--at) both;
+}
+.intro-face {
+  font-size: 1.5em;
+  line-height: 1.15;
+}
+.intro-name {
+  padding: 0.05em 0.5em;
+  background: #facc15;
+  color: var(--ink);
+  border: 0.08em solid var(--ink);
+  font-size: 0.5em;
+}
+.intro-bubble {
+  position: relative;
+  padding: 0.25em 0.7em;
+  border: 0.12em solid var(--ink);
+  border-radius: 1em;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.32em;
+}
+.intro-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.5em;
+  border: 0.3em solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+
+/* Wörter */
+.intro-slam {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: intro-slam 0.22s cubic-bezier(0.2, 1.6, 0.4, 1) var(--at) both;
+}
+.intro-big-emoji {
+  font-size: min(20vw, 36vh);
+  line-height: 1.1;
+}
+.intro-word,
+.intro-question,
+.intro-nobody,
+.intro-perfect {
+  -webkit-text-stroke: 0.09em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.06em 0.06em 0 var(--ink);
+  letter-spacing: 0.03em;
+  line-height: 1.05;
+}
+.intro-word {
+  font-size: min(12vw, 24vh);
+  text-align: center;
+}
+.intro-question {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.3em;
+  max-width: 90vw;
+  font-size: min(15vw, 30vh);
+}
+.intro-question span {
+  animation: intro-slam 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) var(--at) both;
+}
+
+/* Titel */
+.intro-title {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.intro-mask {
+  height: 1.15em;
+  font-size: min(15vw, 26vh);
+  line-height: 1.1;
+  animation: intro-pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) var(--at) both;
+}
+.intro-nobody {
+  font-size: min(21vw, 38vh);
+}
+.intro-nobody > span {
+  display: inline-block;
+  animation: intro-drop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1) var(--at) both;
+}
+.intro-perfect {
+  color: #f472b6;
+  font-size: min(11vw, 20vh);
+  animation: intro-pop 0.35s cubic-bezier(0.2, 1.8, 0.4, 1) var(--at) both;
+}
+/* Niemand ist perfekt: Beim Schlussakkord kippt der letzte Buchstabe. */
+.intro-crooked {
+  display: inline-block;
+  transform-origin: 80% 90%;
+  animation: intro-tip 0.7s cubic-bezier(0.3, 1.9, 0.5, 1) var(--at) forwards;
+}
+.intro-confetti {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 1.6vmax;
+  height: 1vmax;
+  border: 0.15vmax solid var(--ink);
+  animation: intro-burst 1.8s cubic-bezier(0.1, 0.8, 0.3, 1) var(--at) both;
+}
+
+.intro-skip {
+  position: absolute;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  background: rgb(15 12 41 / 0.75);
+  color: #fff;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 0.95rem;
+}
+.intro-skip:hover {
+  background: #0f0c29;
+}
+
+@keyframes intro-pop {
+  from {
+    transform: scale(0) rotate(-25deg);
+  }
+  to {
+    transform: rotate(var(--tilt, 0deg));
+  }
+}
+@keyframes intro-slam {
+  from {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(var(--tilt, 0deg));
+    opacity: 1;
+  }
+}
+@keyframes intro-drop {
+  from {
+    transform: translateY(-110vh);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes intro-tip {
+  to {
+    transform: translateY(0.12em) rotate(38deg);
+  }
+}
+@keyframes intro-burst {
+  from {
+    transform: scale(0);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--x), calc(var(--y) + 14vh)) rotate(var(--turn));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-rays {
+    animation: none;
+  }
+  .intro-player,
+  .intro-slam,
+  .intro-question span,
+  .intro-nobody > span,
+  .intro-perfect,
+  .intro-mask {
+    animation-name: intro-fade;
+  }
+  .intro-crooked,
+  .intro-confetti {
+    display: none;
+  }
+}
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -9,6 +9,7 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Lobby mit freiem Namen (max. 20 Zeichen, pro Runde einmalig) und Tier-Icon passend zum Namen (neu würfeln, Galerie)
 - Kompletter Spielablauf: Frage → Bluffen (90 s) → Tippen (45 s) → Nachprüfen → Auflösung → Punktestand → Finale
 - Die Uhr beim Bluffen und Tippen startet erst, wenn der Showmaster fertig gesprochen hat (ohne Stimme sofort)
+- „Frage wiederholen“ am Spieltisch hält die Uhr an, der Showmaster liest Frage (und Antworten) noch einmal vor, danach läuft die Restzeit weiter. Liest ein Mensch vor, startet ein zweiter Klick die Uhr wieder
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
 - Vier Kategorien: Kuriositäten, Begriffe, Wahr oder falsch, Schätzfragen (Zitate sind auf Wunsch entfallen). Ein ganzes Spiel hat 16 Fragen, je vier pro Kategorie
 - Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Vorleser schätzt nicht mit
@@ -30,6 +31,10 @@ Ohne Netz zum Entwickeln: `NEXT_PUBLIC_TRANSPORT=lokal npm run dev` verbindet nu
 - Der ElevenLabs-Schlüssel liegt nur als Edge-Function-Secret bei Supabase (`ELEVENLABS_API_KEY` oder `ElevenLabs Key`).
 - Ist ElevenLabs nicht erreichbar oder das Guthaben alle, spricht die Gerätestimme.
 - Andere Stimme: `NEXT_PUBLIC_VOICE` (adam, george, kalle; kalle braucht ein ElevenLabs-Abo).
+
+## Intro
+
+Nach „Spiel starten“ läuft am Spieltisch ein 13 Sekunden langes Comic-Intro mit Jingle (`src/components/intro.tsx`, `src/app/intro.css`): Vorhang, alle Mitspieler mit Namen und Tier, die Kategorien, dann der Titel. Es lässt sich überspringen; das Spiel beginnt erst danach. Die Zeiten sind auf `public/musik/intro.mp3` abgestimmt (Anfang und Schluss von `begriffe`), bei einem anderen Jingle müssen `BAR`, `BEAT` und `END` angepasst werden.
 
 ## Musik
 

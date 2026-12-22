@@ -229,7 +229,7 @@ function goGuessing(state: GameState): GameState {
   return {
     ...s,
     phase: "guessing",
-    round: { ...round, options, deadline: null },
+    round: { ...round, options, deadline: null, remainingMs: undefined },
   };
 }
 
@@ -496,7 +496,15 @@ export function reduce(state: GameState, action: Action): GameState {
       if (!round || round.deadline !== null || round.number !== action.round || state.phase !== action.phase) return state;
       if (state.phase !== "bluffing" && state.phase !== "guessing") return state;
       const seconds = state.phase === "bluffing" ? state.settings.bluffSeconds : state.settings.guessSeconds;
-      return { ...state, round: { ...round, deadline: action.now + seconds * 1000 } };
+      const left = round.remainingMs ?? seconds * 1000;
+      return { ...state, round: { ...round, deadline: action.now + left, remainingMs: undefined } };
+    }
+
+    case "pauseClock": {
+      const round = state.round;
+      if (!round || round.deadline === null || action.now >= round.deadline) return state;
+      if (state.phase !== "bluffing" && state.phase !== "guessing") return state;
+      return { ...state, round: { ...round, deadline: null, remainingMs: round.deadline - action.now } };
     }
 
     case "tick": {

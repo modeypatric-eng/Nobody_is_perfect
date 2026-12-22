@@ -5,7 +5,7 @@
  */
 import type { Category } from "../game/types";
 
-export type Track = "begriffe" | "kurioses" | "tempo" | "countdown";
+export type Track = "begriffe" | "kurioses" | "tempo" | "countdown" | "intro";
 
 const THEME: Record<Category, Track> = {
   begriffe: "begriffe",
@@ -18,6 +18,8 @@ const THEME: Record<Category, Track> = {
 export const COUNTDOWN_HIT = 30.03;
 const VOLUME = 0.5;
 const DUCKED_VOLUME = 0.12;
+/** Beim Intro spricht niemand, der Jingle darf lauter sein als die Musik beim Nachdenken. */
+const INTRO_GAIN = 1.6;
 const CROSSFADE = 0.4;
 const FADE_OUT = 0.6;
 
@@ -88,7 +90,7 @@ function load(track: Track, audio: AudioContext): Promise<AudioBuffer | null> {
 export function preloadMusic(): void {
   const audio = context();
   if (!audio) return;
-  for (const track of [...new Set(Object.values(THEME)), "countdown" as const]) void load(track, audio);
+  for (const track of [...new Set(Object.values(THEME)), "countdown" as const, "intro" as const]) void load(track, audio);
 }
 
 /** Spielt die Musik zur laufenden Uhr. `deadline` ist deren Ende in Millisekunden (Date.now). */
@@ -136,6 +138,36 @@ export function stopMusic(): void {
   gain.gain.setValueAtTime(1, now);
   gain.gain.linearRampToValueAtTime(0, now + FADE_OUT);
   for (const source of sources) source.stop(now + FADE_OUT);
+}
+
+let introSound: { gain: GainNode; source: AudioBufferSourceNode } | null = null;
+
+/** Spielt den Jingle. Ergibt sich, sobald er einsetzt (oder klar ist, dass kein Ton kommt), damit das Bild im Takt bleibt. */
+export async function playIntro(): Promise<void> {
+  const audio = context();
+  if (!audio || !master) return;
+  const wait = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000));
+  const mine = generation;
+  const buffer = await Promise.race([load("intro", audio), wait]);
+  await Promise.race([audio.resume().catch(() => {}), wait]);
+  if (!buffer || mine !== generation || audio.state !== "running") return;
+  stopIntro();
+  const gain = audio.createGain();
+  gain.gain.value = INTRO_GAIN;
+  gain.connect(master);
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(gain);
+  source.start();
+  introSound = { gain, source };
+}
+
+export function stopIntro(): void {
+  if (!introSound || !ctx) return;
+  const { gain, source } = introSound;
+  introSound = null;
+  gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+  source.stop(ctx.currentTime + 0.5);
 }
 
 /** Leiser, solange der Showmaster spricht. */

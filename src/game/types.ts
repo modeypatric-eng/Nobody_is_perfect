@@ -73,6 +73,8 @@ export interface Round {
   estimates?: Record<string, number>;
   /** Zeitpunkt (ms), zu dem die laufende Phase endet. Beim Bluffen und Tippen null, bis die Uhr startet. */
   deadline: number | null;
+  /** Restzeit (ms), solange die Uhr zum Wiederholen der Frage angehalten ist. */
+  remainingMs?: number;
   /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
   revealOrder: string[];
   /** Spieler, deren Bluff der Vorleser zum Nachbessern zurückgegeben hat (je Runde einmal). */
@@ -129,5 +131,7 @@ export type Action =
   | { type: "advance"; now: number }
   /** Startet die Uhr, sobald der Showmaster fertig gesprochen hat. `round` und `phase` schützen vor verspäteten Aufrufen. */
   | { type: "startClock"; round: number; phase: Phase; now: number }
+  /** Hält die Uhr an, damit die Frage noch einmal gestellt werden kann. Weiter geht es mit `startClock`. */
+  | { type: "pauseClock"; now: number }
   | { type: "tick"; now: number }
   | { type: "restart" };

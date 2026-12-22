@@ -16,6 +16,8 @@ export interface Narration {
   read: string;
   /** Alles, was die Gerätestimme spricht, in der richtigen Reihenfolge. */
   speech: string;
+  /** Frage (und Antworten) ohne Spruch, zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
+  repeat: string;
 }
 
 export function joinNames(names: string[]): string {
@@ -33,7 +35,7 @@ export function forSpeech(text: string): string {
   return text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
 }
 
-function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst?: boolean } {
+function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & { readFirst?: boolean } {
   const round = state.round;
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? "?";
   const base = `${state.seed}:${state.phase}:${round?.number ?? 0}:${round?.revealStep ?? 0}`;
@@ -152,5 +154,16 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
 export function narrate(state: GameState): Narration {
   const { readFirst, ...n } = narrateParts(state);
   const parts = readFirst ? [n.read, n.showmaster] : [n.showmaster, n.read];
-  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")) };
+  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")), repeat: repeatText(state) };
+}
+
+function repeatText(state: GameState): string {
+  const round = state.round;
+  if (!round || round.readerId || (state.phase !== "bluffing" && state.phase !== "guessing")) return "";
+  const q = getQuestion(round.questionId);
+  const options =
+    state.phase === "guessing" && !isTrueFalse(q) && !isEstimate(q)
+      ? ` Die Antworten. ${(round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ")}.`
+      : "";
+  return forSpeech(`Ich wiederhole die Frage. ${q.prompt}${options}`);
 }
