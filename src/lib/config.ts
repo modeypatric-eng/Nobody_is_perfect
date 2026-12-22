@@ -8,10 +8,5 @@ export const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_KEY ?? "sb_publisha
 /** "lokal" = nur Tabs im selben Browser (zum Entwickeln ohne Netz). */
 export const TRANSPORT = process.env.NEXT_PUBLIC_TRANSPORT === "lokal" ? "lokal" : "supabase";
 
-/**
- * Stimmen des Showmasters bei ElevenLabs. „kalle“ und „professor“ brauchen dort ein Abo,
- * „adam“ geht auch im kostenlosen Konto. Die Kennungen kennt die Supabase-Funktion „stimme“.
- */
-export const VOICES = { kalle: "Kalle", professor: "Mad Professor", adam: "Adam" } as const;
-export type VoiceId = keyof typeof VOICES;
-export const DEFAULT_VOICE: VoiceId = "kalle";
+/** Stimme des Showmasters bei ElevenLabs (braucht ein Abo). Die Kennungen kennt die Supabase-Funktion „stimme“. */
+export const VOICE = "kalle";
