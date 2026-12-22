@@ -28,7 +28,16 @@ export function PlayerChip({ player, done, dim }: { player: Player; done?: boole
   );
 }
 
-export function Countdown({ deadline, className = "" }: { deadline: number | null; className?: string }) {
+export function Countdown({
+  deadline,
+  remainingMs,
+  className = "",
+}: {
+  deadline: number | null;
+  /** Restzeit einer angehaltenen Uhr. */
+  remainingMs?: number;
+  className?: string;
+}) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -36,6 +45,13 @@ export function Countdown({ deadline, className = "" }: { deadline: number | nul
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, []);
+  if (deadline === null && remainingMs !== undefined) {
+    return (
+      <span className={`rounded-full bg-white/10 px-4 py-1 font-mono text-xl font-bold tabular-nums text-white/60 ${className}`}>
+        ⏸ {Math.ceil(remainingMs / 1000)}s
+      </span>
+    );
+  }
   if (deadline === null) {
     return <span className={`rounded-full bg-white/10 px-4 py-1 text-sm text-white/70 ${className}`}>⏳ Uhr startet gleich</span>;
   }

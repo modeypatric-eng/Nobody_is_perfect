@@ -225,7 +225,7 @@ function PlayerGame({
     <div className="flex flex-col gap-3 rounded-3xl bg-white/5 p-4">
       <div className="flex items-center justify-between gap-2">
         <CategoryBadge label={round.isTiebreak ? `Stechfrage · ${category}` : category} />
-        {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} />}
+        {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} />}
       </div>
       <p className="text-xl font-bold leading-snug">{round.prompt}</p>
     </div>

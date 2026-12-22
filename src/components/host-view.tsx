@@ -454,7 +454,7 @@ function RoundView({
           <CategoryBadge label={category} />
           {reader && <span className="text-sm text-white/60">{reader.avatar} {reader.name} liest vor</span>}
           <span className="ml-auto">
-            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} />}
+            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} />}
           </span>
         </div>
         <p className="text-3xl font-bold leading-snug md:text-4xl">{round.prompt}</p>
@@ -467,7 +467,7 @@ function RoundView({
                 {reader ? "⏸ Uhr anhalten und Frage wiederholen" : "🔁 Frage wiederholen"}
               </Button>
             )}
-            {paused && <span className="text-sm text-white/60">Die Uhr ist so lange angehalten.</span>}
+            {paused && <span className="text-sm text-white/60">Die Uhr ist angehalten und läuft gleich mit der Restzeit weiter.</span>}
           </div>
         )}
       </section>

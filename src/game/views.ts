@@ -36,6 +36,8 @@ export interface PublicRound {
   estimates: RankedEstimate[] | null;
   readerId: string | null;
   deadline: number | null;
+  /** Restzeit in Millisekunden, solange die Uhr angehalten ist. */
+  remainingMs?: number;
   bluffers: string[];
   bluffedIds: string[];
   guessers: string[];
@@ -107,6 +109,7 @@ export function toPublicState(state: GameState): PublicState {
       estimates: estimate && truthShown ? rankEstimates(q, round.estimates ?? {}) : null,
       readerId: round.readerId,
       deadline: round.deadline,
+      remainingMs: round.remainingMs,
       bluffers: eligibleBluffers(state),
       bluffedIds: Object.keys(round.bluffs),
       guessers: eligibleGuessers(state),
