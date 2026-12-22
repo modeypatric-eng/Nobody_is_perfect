@@ -12,7 +12,8 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - „Frage wiederholen“ am Spieltisch hält die Uhr an, der Showmaster liest Frage (und Antworten) noch einmal vor, danach läuft die Restzeit weiter. Liest ein Mensch vor, startet ein zweiter Klick die Uhr wieder
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
 - Vier Kategorien: Kuriositäten, Begriffe, Wahr oder falsch, Schätzfragen (Zitate sind auf Wunsch entfallen). Ein ganzes Spiel hat 16 Fragen, je vier pro Kategorie
-- Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Vorleser schätzt nicht mit
+- Schätzfragen: Alle tippen verdeckt eine Zahl, wer am nächsten dran ist, bekommt einen Punkt (bei gleichem Abstand alle Besten). Ein menschlicher Spielleiter schätzt nicht mit
+- Vorlesen: der Showmaster (Computer) oder reihum ein Spielleiter (Mensch). Der Spieltisch zeigt groß, wer Spielleiter ist, und er startet und stoppt die Uhr auf seinem Handy
 - Gerätestimme (Web Speech API) mit festen Sprüchen des Showmasters
 - Vorlesen wahlweise durch den Showmaster oder reihum durch einen Menschen
 

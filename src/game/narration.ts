@@ -40,6 +40,8 @@ function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & 
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? "?";
   const base = `${state.seed}:${state.phase}:${round?.number ?? 0}:${round?.revealStep ?? 0}`;
   const humanReads = Boolean(round?.readerId);
+  // Mit dieser Ansage weiß die Runde, wer gerade Spielleiter ist.
+  const callReader = round?.readerId ? ` Spielleiter ist jetzt ${name(round.readerId)}. Bitte lesen Sie die Frage laut vor.` : "";
 
   if (!round || state.phase === "lobby") return { key: base, showmaster: "", read: "" };
 
@@ -53,7 +55,7 @@ function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & 
     case "bluffing":
       return {
         key: base,
-        showmaster: intro + phrase("bluffStart", base),
+        showmaster: intro + phrase("bluffStart", base) + callReader,
         read: humanReads ? "" : `${label}. ${category}. ${q.prompt}`,
       };
 
@@ -61,21 +63,21 @@ function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & 
       if (isEstimate(q)) {
         return {
           key: base,
-          showmaster: intro + phrase("estimateStart", base),
+          showmaster: intro + phrase("estimateStart", base) + callReader,
           read: humanReads ? "" : `${label}. Schätzfrage. ${q.prompt}`,
         };
       }
       if (tf) {
         return {
           key: base,
-          showmaster: intro + phrase("trueFalseStart", base),
+          showmaster: intro + phrase("trueFalseStart", base) + callReader,
           read: humanReads ? "" : `${label}. Wahr oder falsch? ${q.prompt}`,
         };
       }
       const options = (round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ");
       return {
         key: base,
-        showmaster: phrase("guessStart", base),
+        showmaster: phrase("guessStart", base) + (round.readerId ? ` ${name(round.readerId)}, bitte lesen Sie jetzt alle Antworten vor.` : ""),
         read: humanReads ? "" : `Die Antworten. ${options}.`,
       };
     }

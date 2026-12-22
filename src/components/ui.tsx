@@ -31,11 +31,14 @@ export function PlayerChip({ player, done, dim }: { player: Player; done?: boole
 export function Countdown({
   deadline,
   remainingMs,
+  waiting = "Uhr startet gleich",
   className = "",
 }: {
   deadline: number | null;
   /** Restzeit einer angehaltenen Uhr. */
   remainingMs?: number;
+  /** Text, solange die Uhr noch nicht läuft. */
+  waiting?: string;
   className?: string;
 }) {
   const [now, setNow] = useState<number | null>(null);
@@ -53,7 +56,7 @@ export function Countdown({
     );
   }
   if (deadline === null) {
-    return <span className={`rounded-full bg-white/10 px-4 py-1 text-sm text-white/70 ${className}`}>⏳ Uhr startet gleich</span>;
+    return <span className={`rounded-full bg-white/10 px-4 py-1 text-sm text-white/70 ${className}`}>⏳ {waiting}</span>;
   }
   if (now === null) return null;
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));

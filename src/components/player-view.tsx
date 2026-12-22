@@ -14,7 +14,7 @@ import { createTransport, type Message, type RoomTransport } from "@/transport";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading } from "./ui";
 
-type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" | "estimate" | "returnBluff" }>;
+type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" | "estimate" | "returnBluff" | "readerClock" }>;
 
 function usePlayerGame(roomId: string) {
   const [playerId] = useState(() => getPlayerId(roomId));
@@ -221,11 +221,26 @@ function PlayerGame({
   }
 
   const category = round.subtitle ? `${CATEGORY_LABELS[round.category]} · ${round.subtitle}` : CATEGORY_LABELS[round.category];
+  const reader = pub.players.find((p) => p.id === round.readerId);
+  const asking = pub.phase === "bluffing" || pub.phase === "guessing";
   const header = (
     <div className="flex flex-col gap-3 rounded-3xl bg-white/5 p-4">
+      {reader && asking && priv?.isReader && (
+        <ReaderClock
+          running={round.deadline !== null}
+          paused={round.remainingMs !== undefined}
+          reads={round.options && !round.isTrueFalse ? "alle Antworten" : "die Frage"}
+          onClock={(run) => send({ type: "readerClock", playerId, run, now: Date.now() })}
+        />
+      )}
+      {reader && asking && !priv?.isReader && (
+        <p className="rounded-2xl bg-amber-400/20 p-3 text-amber-50">
+          {reader.avatar} <b>{reader.name}</b> ist Spielleiter und liest vor.
+        </p>
+      )}
       <div className="flex items-center justify-between gap-2">
         <CategoryBadge label={round.isTiebreak ? `Stechfrage · ${category}` : category} />
-        {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} />}
+        {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} waiting={round.readerId ? "Erst wird vorgelesen" : undefined} />}
       </div>
       <p className="text-xl font-bold leading-snug">{round.prompt}</p>
     </div>
@@ -297,7 +312,9 @@ function PlayerGame({
                       ? "bg-amber-400 text-indigo-950"
                       : own
                         ? "cursor-not-allowed bg-white/5 text-white/40"
-                        : "bg-white/10 hover:bg-white/20 disabled:opacity-50"
+                        : priv?.isReader && !priv.canGuess
+                          ? "bg-white/10"
+                          : "bg-white/10 hover:bg-white/20 disabled:opacity-50"
                   }`}
                 >
                   {!round.isTrueFalse && <span className="mr-2 font-black">{optionLetter(i)}</span>}
@@ -376,6 +393,35 @@ function PlayerGame({
   );
 }
 
+function ReaderClock({
+  running,
+  paused,
+  reads,
+  onClock,
+}: {
+  running: boolean;
+  paused: boolean;
+  reads: string;
+  onClock: (run: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-amber-400 p-4 text-indigo-950">
+      <p className="text-2xl font-black">🎤 Sie sind Spielleiter!</p>
+      <p>
+        {running
+          ? "Die Uhr läuft. Hat jemand etwas nicht verstanden? Dann halten Sie die Uhr an und lesen noch einmal vor."
+          : `Lesen Sie ${reads} laut vor. ${paused ? "Die Uhr steht so lange." : "Die Uhr startet erst, wenn Sie tippen."}`}
+      </p>
+      <button
+        onClick={() => onClock(!running)}
+        className={`rounded-2xl px-5 py-3 text-lg font-bold ${running ? "bg-indigo-950/15" : "bg-indigo-950 text-white"}`}
+      >
+        {running ? "⏸ Uhr anhalten" : paused ? "▶ Uhr weiterlaufen lassen" : "▶ Vorgelesen, Uhr starten"}
+      </button>
+    </div>
+  );
+}
+
 function ReaderCard({
   priv,
   guessing,
@@ -389,13 +435,12 @@ function ReaderCard({
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-indigo-500/30 p-4">
-      <p className="font-semibold">📖 Sie lesen vor.</p>
       <p className="text-sm text-white/80">
         {guessing
-          ? "Lesen Sie jetzt alle Antworten vom Spieltisch vor. Sie tippen in dieser Runde nicht."
+          ? "Sie kennen die Lösung und tippen in dieser Runde nicht."
           : estimating
-            ? "Lesen Sie die Frage laut vor. Sie kennen die Lösung und schätzen in dieser Runde nicht mit."
-            : "Lesen Sie die Frage laut vor. Sie bluffen und tippen in dieser Runde nicht."}
+            ? "Sie kennen die Lösung und schätzen in dieser Runde nicht mit."
+            : "Sie kennen die Lösung, deshalb bluffen und tippen Sie in dieser Runde nicht."}
       </p>
       {priv.readerAnswer && (
         <details className="rounded-xl bg-black/30 p-3">
@@ -509,7 +554,7 @@ function BluffForm({ priv, onSubmit }: { priv: PrivateState; onSubmit: (text: st
       )}
       {priv.mustRedo && (
         <p className="rounded-2xl bg-amber-500/25 p-3 text-amber-50">
-          ↩︎ Der Vorleser hat Ihren Bluff zurückgegeben, er passte nicht so recht zur Frage. Bitte schreiben Sie schnell
+          ↩︎ Der Spielleiter hat Ihren Bluff zurückgegeben, er passte nicht so recht zur Frage. Bitte schreiben Sie schnell
           einen neuen, solange die Zeit läuft.
         </p>
       )}

@@ -126,6 +126,8 @@ export type Action =
   | { type: "guess"; playerId: string; optionId: string }
   | { type: "estimate"; playerId: string; value: number }
   | { type: "returnBluff"; playerId: string; authorId: string }
+  /** Der menschliche Spielleiter startet die Uhr nach dem Vorlesen oder hält sie an. */
+  | { type: "readerClock"; playerId: string; run: boolean; now: number }
   | { type: "merge"; sourceId: string; targetId: string }
   | { type: "reject"; optionId: string }
   | { type: "advance"; now: number }

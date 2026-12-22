@@ -73,7 +73,8 @@ function useHostGame(roomId: string) {
           return;
         }
       }
-      dispatch(action);
+      // Es gilt immer die Uhrzeit des Spieltischs, Handys können falsch gehen.
+      dispatch(action.type === "readerClock" ? { ...action, now: Date.now() } : action);
     });
     const offReady = t.onReady(() => broadcast(stateRef.current));
     return () => {
@@ -131,31 +132,36 @@ function HostTable({ raum }: { raum: string }) {
     () => dispatch({ type: "startClock", round: roundNumber, phase, now: Date.now() }),
     [dispatch, roundNumber, phase],
   );
+  // Liest ein Mensch vor, startet er die Uhr selbst, sobald er fertig ist.
+  const humanReads = Boolean(state.round?.readerId);
+  const afterAnnouncement = useCallback(() => {
+    if (!humanReads) startClock();
+  }, [humanReads, startClock]);
   /** Spricht und startet danach die Uhr. Bleibt die Stimme hängen, startet sie nach großzügiger Wartezeit trotzdem. */
   const announce = useCallback(
     (text: string) => {
       clearTimeout(clockTimer.current);
-      clockTimer.current = setTimeout(startClock, 15_000 + text.length * 100);
+      clockTimer.current = setTimeout(afterAnnouncement, 15_000 + text.length * 100);
       duckMusic(true);
       void speak(text).then((finished) => {
         if (!finished) return;
         duckMusic(false);
-        startClock();
+        afterAnnouncement();
       });
     },
-    [startClock],
+    [afterAnnouncement],
   );
 
   const { key: narrationKey, speech } = narration;
   useEffect(() => {
     if (!voiceOn) {
-      startClock();
+      afterAnnouncement();
       return;
     }
     if (spokenKey.current === narrationKey) return;
     spokenKey.current = narrationKey;
     announce(speech);
-  }, [narrationKey, speech, voiceOn, announce, startClock]);
+  }, [narrationKey, speech, voiceOn, announce, afterAnnouncement]);
 
   /** Hält die Uhr an und stellt die Frage noch einmal, auch bei ausgeschalteter Stimme. Danach läuft die Restzeit weiter. */
   const repeatQuestion = () => {
@@ -283,13 +289,13 @@ function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: A
         <h2 className="text-xl font-bold">Einstellungen</h2>
         <div className="flex flex-wrap gap-6">
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm text-white/60">Wer liest vor?</legend>
+            <legend className="mb-2 text-sm text-white/60">Wer liest die Fragen vor?</legend>
             <div className="flex gap-2">
               <Toggle active={readerMode === "computer"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "computer" } })}>
-                Der Showmaster
+                Showmaster (Computer)
               </Toggle>
               <Toggle active={readerMode === "mensch"} onClick={() => dispatch({ type: "settings", settings: { readerMode: "mensch" } })}>
-                Ein Mensch (reihum)
+                Spielleiter (Mensch, reihum)
               </Toggle>
             </div>
           </fieldset>
@@ -419,26 +425,42 @@ function RoundView({
 
   return (
     <div className="flex flex-col gap-6">
+      {reader && showRepeat && (
+        <section className="flex items-center gap-5 rounded-3xl bg-amber-400 p-5 text-indigo-950">
+          <Avatar emoji={reader.avatar} size="lg" />
+          <div>
+            <p className="text-3xl font-black md:text-4xl">{reader.name} ist Spielleiter</p>
+            <p className="mt-1 text-lg">
+              {pub.phase === "guessing" && round.options && !round.isTrueFalse ? "Liest jetzt alle Antworten vor" : "Liest die Frage vor"} und startet
+              dann auf dem eigenen Handy die Uhr.
+              {round.isTrueFalse ? " Tippt danach selbst mit." : " Spielt in dieser Runde nicht mit."}
+            </p>
+          </div>
+        </section>
+      )}
       <section className="rounded-3xl bg-white/5 p-6">
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <span className="text-sm text-white/60">{roundLabel}</span>
           <CategoryBadge label={category} />
-          {reader && <span className="text-sm text-white/60">{reader.avatar} {reader.name} liest vor</span>}
           <span className="ml-auto">
-            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} />}
+            {(pub.phase === "bluffing" || pub.phase === "guessing") && <Countdown deadline={round.deadline} remainingMs={round.remainingMs} waiting={round.readerId ? "Erst wird vorgelesen" : undefined} />}
           </span>
         </div>
         <p className="text-3xl font-bold leading-snug md:text-4xl">{round.prompt}</p>
         {showRepeat && (
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            {paused && reader ? (
-              <Button onClick={onResume}>▶ Uhr weiterlaufen lassen</Button>
+            {reader && round.deadline === null ? (
+              <Button variant="secondary" onClick={onResume}>{paused ? "▶ Uhr weiterlaufen lassen" : "▶ Vorgelesen, Uhr starten"}</Button>
             ) : (
               <Button variant="secondary" onClick={onRepeat}>
-                {reader ? "⏸ Uhr anhalten und Frage wiederholen" : "🔁 Frage wiederholen"}
+                {reader ? "⏸ Uhr anhalten" : "🔁 Frage wiederholen"}
               </Button>
             )}
-            {paused && <span className="text-sm text-white/60">Die Uhr ist angehalten und läuft gleich mit der Restzeit weiter.</span>}
+            {paused && (
+              <span className="text-sm text-white/60">
+                {reader ? "Die Uhr ist angehalten." : "Die Uhr ist angehalten und läuft gleich mit der Restzeit weiter."}
+              </span>
+            )}
           </div>
         )}
       </section>

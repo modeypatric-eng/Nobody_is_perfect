@@ -507,6 +507,14 @@ export function reduce(state: GameState, action: Action): GameState {
       return { ...state, round: { ...round, deadline: null, remainingMs: round.deadline - action.now } };
     }
 
+    case "readerClock": {
+      const round = state.round;
+      if (!round || round.readerId !== action.playerId) return state;
+      return action.run
+        ? reduce(state, { type: "startClock", round: round.number, phase: state.phase, now: action.now })
+        : reduce(state, { type: "pauseClock", now: action.now });
+    }
+
     case "tick": {
       const round = state.round;
       if (!round) return state;
