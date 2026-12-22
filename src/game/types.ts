@@ -109,7 +109,8 @@ export type Action =
   | { type: "join"; playerId: string; name: string; avatar: string }
   | { type: "remove"; playerId: string }
   | { type: "settings"; settings: Partial<Settings> }
-  | { type: "start"; now: number }
+  /** `asked`: schon gestellte Fragen, die am längsten zurückliegende zuerst. */
+  | { type: "start"; now: number; asked?: string[] }
   | { type: "bluff"; playerId: string; text: string }
   | { type: "guess"; playerId: string; optionId: string }
   | { type: "returnBluff"; playerId: string; authorId: string }
