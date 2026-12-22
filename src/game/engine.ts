@@ -1,4 +1,4 @@
-import { CATEGORY_ORDER, QUESTIONS, getQuestion, isTrueFalse } from "./questions";
+import { CATEGORY_ORDER, QUESTIONS, getQuestion, hasQuestion, isTrueFalse } from "./questions";
 import { mulberry32, shuffle } from "./random";
 import { isSameAnswer } from "./similarity";
 import type {
@@ -19,7 +19,7 @@ export const MAX_BLUFF_LENGTH = 120;
 
 export const DEFAULT_SETTINGS: Settings = {
   readerMode: "computer",
-  perCategory: 3,
+  perCategory: 4,
   bluffSeconds: 90,
   guessSeconds: 45,
 };
@@ -97,6 +97,17 @@ export function validateName(state: GameState, playerId: string, rawName: string
   );
   if (taken) return "Diesen Namen gibt es in dieser Runde schon.";
   return null;
+}
+
+/**
+ * Gespeicherten Spielstand übernehmen. Enthält er Fragen, die es nicht mehr gibt,
+ * geht es mit denselben Spielern zurück in die Lobby.
+ */
+export function restoreGame(saved: GameState): GameState {
+  const ids = [...saved.questionOrder, ...saved.tiebreakPool, ...(saved.round ? [saved.round.questionId] : [])];
+  if (ids.every(hasQuestion)) return saved;
+  const fresh = createGame(saved.roomId, saved.seed);
+  return { ...fresh, players: saved.players, settings: { ...saved.settings, perCategory: fresh.settings.perCategory } };
 }
 
 export function canJoin(state: GameState, playerId: string): boolean {

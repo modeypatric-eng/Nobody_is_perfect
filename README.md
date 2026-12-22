@@ -9,7 +9,7 @@ Private Web-App für einen Bluff-Spieleabend im Familienkreis. Alle spielen auf 
 - Lobby mit freiem Namen (max. 20 Zeichen, pro Runde einmalig) und Tier-Icon passend zum Namen (neu würfeln, Galerie)
 - Kompletter Spielablauf: Frage → Bluffen (90 s) → Tippen (45 s) → Nachprüfen → Auflösung → Punktestand → Finale
 - Alle Punkteregeln aus dem Konzept, inklusive „richtig gewusst“, zusammengelegter Bluffs, Vorleser-Regel und Stechfrage
-- 10 Probefragen aus dem Konzept plus 3 Wahr/Falsch-Testkarten
+- Drei Kategorien: Kuriositäten, Begriffe, Wahr oder falsch (Zitate sind auf Wunsch entfallen). Ein ganzes Spiel hat 12 Fragen, je vier pro Kategorie
 - Gerätestimme (Web Speech API) mit festen Sprüchen des Showmasters
 - Vorlesen wahlweise durch den Showmaster oder reihum durch einen Menschen
 
@@ -46,7 +46,7 @@ npm run dev
 
 1. http://localhost:3000 öffnen und „Neuen Spieltisch öffnen“ klicken.
 2. Den QR-Code mit drei Handys scannen (oder dreimal „Test-Spieler in neuem Tab“) und Namen eingeben.
-3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Kurz (4 Fragen)“ wählen.
+3. Im Spieltisch-Tab „Spiel starten“. Für einen schnellen Test „Kurz (3 Fragen)“ wählen.
 
 ## Aufbau
 

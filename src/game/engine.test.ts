@@ -6,6 +6,7 @@ import {
   eligibleGuessers,
   mergeOptions,
   reduce,
+  restoreGame,
 } from "./engine";
 import { getQuestion } from "./questions";
 import { mulberry32 } from "./random";
@@ -67,12 +68,12 @@ describe("Lobby", () => {
     expect(reduce(lobby(["Anna", "Bernd", "Clara"]), { type: "start", now: NOW }).phase).not.toBe("lobby");
   });
 
-  it("stellt 12 Fragen, je drei pro Kategorie", () => {
+  it("stellt 12 Fragen, je vier pro Kategorie", () => {
     const s = reduce(lobby(), { type: "start", now: NOW });
     expect(s.questionOrder).toHaveLength(12);
     const cats = s.questionOrder.map((id) => getQuestion(id).category);
-    for (const c of ["kuriositaeten", "begriffe", "zitate", "wahrfalsch"]) {
-      expect(cats.filter((x) => x === c)).toHaveLength(3);
+    for (const c of ["kuriositaeten", "begriffe", "wahrfalsch"]) {
+      expect(cats.filter((x) => x === c)).toHaveLength(4);
     }
   });
 
@@ -80,6 +81,22 @@ describe("Lobby", () => {
     const s = reduce(lobby(), { type: "start", now: NOW });
     expect(reduce(s, { type: "join", playerId: "neu", name: "Neu", avatar: "🐻" }).players).toHaveLength(4);
     expect(reduce(s, { type: "join", playerId: "p1", name: "Anna", avatar: "🐻" })).toBe(s);
+  });
+});
+
+describe("Gespeicherter Spielstand", () => {
+  it("bleibt erhalten, solange es alle Fragen noch gibt", () => {
+    const s = reduce(lobby(), { type: "start", now: NOW });
+    expect(restoreGame(s)).toBe(s);
+  });
+
+  it("geht mit denselben Spielern in die Lobby, wenn eine Frage entfallen ist", () => {
+    const s = reduce(lobby(), { type: "start", now: NOW });
+    const alt = { ...s, settings: { ...s.settings, perCategory: 3 }, questionOrder: ["z-regen", ...s.questionOrder] };
+    const neu = restoreGame(alt);
+    expect(neu.phase).toBe("lobby");
+    expect(neu.players).toEqual(s.players);
+    expect(neu.settings.perCategory).toBe(4);
   });
 });
 
@@ -285,7 +302,7 @@ describe("Spielende", () => {
     let base = lobby();
     base = reduce(base, { type: "settings", settings: { perCategory: 1 } });
     let s = reduce(base, { type: "start", now: NOW });
-    expect(s.questionOrder).toHaveLength(4);
+    expect(s.questionOrder).toHaveLength(3);
     // Alle haben 0 Punkte → kein Gleichstand an der Spitze (keine Führung), also Finale.
     s = playToEnd(s);
     expect(s.phase).toBe("final");

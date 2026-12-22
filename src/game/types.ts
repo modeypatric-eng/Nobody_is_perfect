@@ -1,9 +1,8 @@
-export type Category = "kuriositaeten" | "begriffe" | "zitate" | "wahrfalsch";
+export type Category = "kuriositaeten" | "begriffe" | "wahrfalsch";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   kuriositaeten: "Kuriositäten",
   begriffe: "Begriffe",
-  zitate: "Zitate",
   wahrfalsch: "Wahr oder falsch",
 };
 
@@ -15,7 +14,7 @@ export interface Source {
 export interface Question {
   id: string;
   category: Category;
-  /** Optionaler Zusatz zur Kategorie, z. B. „Karl Valentin“. */
+  /** Optionaler Zusatz zur Kategorie, z. B. „Tierreich“. */
   subtitle?: string;
   prompt: string;
   /** Die wahre Antwort. Bei Wahr/Falsch eine Erklärung für die Auflösung. */
@@ -35,7 +34,7 @@ export type ReaderMode = "computer" | "mensch";
 
 export interface Settings {
   readerMode: ReaderMode;
-  /** Anzahl Fragen pro Kategorie (1 = kurzes Spiel, 3 = volles Spiel mit 12 Fragen). */
+  /** Anzahl Fragen pro Kategorie (1 = kurzes Spiel, 4 = volles Spiel mit 12 Fragen). */
   perCategory: number;
   bluffSeconds: number;
   guessSeconds: number;

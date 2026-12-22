@@ -58,33 +58,6 @@ export const QUESTIONS: Question[] = [
     source: { label: "DocCheck", url: "https://flexikon.doccheck.com/de/Glabella" },
   },
   {
-    id: "z-drei-seiten",
-    category: "zitate",
-    subtitle: "Karl Valentin",
-    prompt: "„Jedes Ding hat drei Seiten: eine positive, eine negative und …“",
-    answer: "… eine komische.",
-    source: { label: "Mit Vergnügen", url: "https://muenchen.mitvergnuegen.com/2018/karl-valentin-zitate/" },
-  },
-  {
-    id: "z-moegen",
-    category: "zitate",
-    subtitle: "Karl Valentin",
-    prompt: "„Mögen hätt ich schon wollen, aber …“",
-    answer: "… dürfen hab ich mich nicht getraut.",
-    source: {
-      label: "Der Standard",
-      url: "https://www.derstandard.at/2000097281051/karl-valentin-orden-fuer-andreas-gabalier-ein-schlechter-witz",
-    },
-  },
-  {
-    id: "z-regen",
-    category: "zitate",
-    subtitle: "Karl Valentin",
-    prompt: "„Ich freue mich, wenn es regnet, denn wenn ich mich nicht freue, …“",
-    answer: "… regnet es auch.",
-    source: { label: "in-muenchen", url: "https://www.in-muenchen.de/stadtleben/persoenlichkeiten/karl-valentin.html" },
-  },
-  {
     id: "w-oktopus",
     category: "wahrfalsch",
     prompt: "Ein Oktopus hat drei Herzen.",
@@ -393,110 +366,6 @@ export const QUESTIONS: Question[] = [
     source: { label: "Wikipedia", url: "https://de.wikipedia.org/wiki/Tribologie" },
   },
   {
-    id: "z-ergebnis",
-    category: "zitate",
-    subtitle: "Jürgen Klopp",
-    prompt: "„Das Einzige, was mich an diesem Spiel stört, ist …“",
-    answer: "… das Ergebnis.",
-    source: { label: "Karrierebibel", url: "https://karrierebibel.de/fussballsprueche/" },
-  },
-  {
-    id: "z-hosen",
-    category: "zitate",
-    subtitle: "Paul Breitner",
-    prompt: "„Beim Elfmeterschießen hatten wir alle die Hosen voll, aber …“",
-    answer: "… bei mir lief es ganz flüssig.",
-    source: { label: "Karrierebibel", url: "https://karrierebibel.de/fussballsprueche/" },
-  },
-  {
-    id: "z-hochkrempeln",
-    category: "zitate",
-    subtitle: "Lukas Podolski",
-    prompt: "„Wir müssen die Köpfe hochkrempeln. Und …“",
-    answer: "… die Ärmel natürlich auch.",
-    source: { label: "Karrierebibel", url: "https://karrierebibel.de/fussballsprueche/" },
-  },
-  {
-    id: "z-prognose",
-    category: "zitate",
-    subtitle: "Ron Atkinson",
-    prompt: "„Ich wage mal eine Prognose: …“",
-    answer: "… Es könnte so oder so ausgehen.",
-    source: { label: "Karrierebibel", url: "https://karrierebibel.de/fussballsprueche/" },
-  },
-  {
-    id: "z-idioten",
-    category: "zitate",
-    subtitle: "Mark Twain",
-    prompt: "„Zuerst schuf Gott die Idioten. Das war zur Übung. Dann schuf er …“",
-    answer: "… die Schulverwaltung.",
-    source: { label: "Wikiquote", url: "https://de.wikiquote.org/wiki/Mark_Twain" },
-  },
-  {
-    id: "z-feigheit",
-    category: "zitate",
-    subtitle: "Mark Twain",
-    prompt: "„Es gibt mancherlei geeigneten Schutz gegen Versuchungen, aber der sicherste ist …“",
-    answer: "… die Feigheit.",
-    source: { label: "Wikiquote", url: "https://de.wikiquote.org/wiki/Mark_Twain" },
-  },
-  {
-    id: "z-maikaefer",
-    category: "zitate",
-    subtitle: "Mark Twain",
-    prompt: "„Es ist besser, ein junger Maikäfer zu sein als …“",
-    answer: "… ein alter Paradiesvogel.",
-    source: { label: "Wikiquote", url: "https://de.wikiquote.org/wiki/Mark_Twain" },
-  },
-  {
-    id: "z-ameisen",
-    category: "zitate",
-    subtitle: "Joachim Ringelnatz",
-    prompt: "„In Hamburg lebten zwei Ameisen, …“",
-    answer: "… die wollten nach Australien reisen.",
-    source: { label: "Bachlund", url: "https://bachlund.org/Die_Ameisen.htm" },
-  },
-  {
-    id: "z-sieb",
-    category: "zitate",
-    subtitle: "Joachim Ringelnatz",
-    prompt: "„Die Löcher sind die Hauptsache …“",
-    answer: "… an einem Sieb.",
-    source: { label: "QuillBot", url: "https://quillbot.com/de/blog/sprueche-und-zitate/ringelnatz-zitate/" },
-  },
-  {
-    id: "z-versuchung",
-    category: "zitate",
-    subtitle: "Oscar Wilde",
-    prompt: "„Ich kann allem widerstehen, …“",
-    answer: "… außer der Versuchung.",
-    source: { label: "QuillBot", url: "https://quillbot.com/de/blog/sprueche-und-zitate/oscar-wilde-zitate/" },
-  },
-  {
-    id: "z-preis",
-    category: "zitate",
-    subtitle: "Oscar Wilde",
-    prompt: "„Heutzutage kennen die Leute von allem den Preis und …“",
-    answer: "… von nichts den Wert.",
-    source: { label: "QuillBot", url: "https://quillbot.com/de/blog/sprueche-und-zitate/oscar-wilde-zitate/" },
-  },
-  {
-    id: "z-ueberzeugungen",
-    category: "zitate",
-    subtitle: "Kurt Tucholsky",
-    prompt: "„Der Mensch hat zwei Beine und zwei Überzeugungen: …“",
-    answer: "… eine, wenn’s ihm gut geht, und eine, wenn’s ihm schlecht geht.",
-    source: { label: "Projekt Gutenberg", url: "https://projekt-gutenberg.org/authors/kurt-tucholsky/books/16-satiren/chapter/4" },
-  },
-  {
-    id: "z-pille",
-    category: "zitate",
-    subtitle: "Wilhelm Busch",
-    prompt: "„Viel besser als ein guter Wille …“",
-    answer: "… wirkt manchmal eine gute Pille.",
-    source: { label: "QuillBot", url: "https://quillbot.com/de/blog/sprueche-und-zitate/wilhelm-busch-zitate/" },
-  },
-  {
     id: "w-erdbeere",
     category: "wahrfalsch",
     prompt: "Die Erdbeere ist botanisch gesehen keine Beere.",
@@ -666,9 +535,13 @@ export const QUESTIONS: Question[] = [
   },
 ];
 
-export const CATEGORY_ORDER: Category[] = ["kuriositaeten", "begriffe", "zitate", "wahrfalsch"];
+export const CATEGORY_ORDER: Category[] = ["kuriositaeten", "begriffe", "wahrfalsch"];
 
 const byId = new Map(QUESTIONS.map((q) => [q.id, q]));
+
+export function hasQuestion(id: string): boolean {
+  return byId.has(id);
+}
 
 export function getQuestion(id: string): Question {
   const q = byId.get(id);
