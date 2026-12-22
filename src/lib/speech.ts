@@ -1,35 +1,35 @@
 /**
- * Stimme des Showmasters. Zuerst ElevenLabs („Kalle“) über die Supabase-Funktion „stimme“,
- * die jeden Satz einmal erzeugt und speichert. Klappt das nicht (kein Netz, kein Guthaben),
- * spricht die Gerätestimme (Web Speech API). Die Oberfläche ruft nur speak() und stop() auf.
+ * Stimme des Showmasters. Jeder Satz liegt als Aufnahme in public/stimme, es wird nichts
+ * neu erzeugt. Fehlt eine Aufnahme, spricht die Gerätestimme (Web Speech API).
+ * Neue Texte aufnehmen: scripts/stimme-aufnehmen.mts.
  */
-import { SUPABASE_KEY, SUPABASE_URL, VOICE } from "./config";
+import { DEFAULT_VOICE, VOICES, type VoiceId } from "./config";
+import { recordingPath } from "./recordings";
+import { splitSentences } from "./sentences";
 
-const FUNCTION_URL = `${SUPABASE_URL}/functions/v1/stimme`;
-const REQUEST_TIMEOUT_MS = 8000;
+const VOICE_KEY = "bluffspiel:showmaster";
+
+/** Am Spieltisch gewählte Stimme, bleibt in diesem Browser gespeichert. */
+export function loadVoice(): VoiceId {
+  try {
+    const saved = localStorage.getItem(VOICE_KEY);
+    if (saved && Object.hasOwn(VOICES, saved)) return saved as VoiceId;
+  } catch {
+    // Kein Speicher: Standardstimme.
+  }
+  return DEFAULT_VOICE;
+}
+
+export function saveVoice(voice: VoiceId): void {
+  try {
+    localStorage.setItem(VOICE_KEY, voice);
+  } catch {
+    // Dann gilt die Standardstimme.
+  }
+}
 
 export function speechAvailable(): boolean {
   return typeof window !== "undefined" && ("speechSynthesis" in window || "Audio" in window);
-}
-
-/** Teilt in Sätze, damit feste Sprüche einzeln gespeichert und wiederverwendet werden. */
-export function splitSentences(text: string): string[] {
-  const parts = text.replace(/\s+/g, " ").trim().match(/[^.!?…]+[.!?…]+["“”«»]?|[^.!?…]+$/g) ?? [];
-  const out: string[] = [];
-  let pending = "";
-  for (const raw of parts) {
-    const s = `${pending}${raw.trim()}`;
-    if (!raw.trim()) continue;
-    // Sehr kurze Stücke („1.“) mit dem nächsten Satz zusammen sprechen.
-    if (raw.trim().length < 4) {
-      pending = `${s} `;
-      continue;
-    }
-    pending = "";
-    out.push(s.length > 380 ? s.slice(0, 380) : s);
-  }
-  if (pending.trim()) out.push(pending.trim());
-  return out;
 }
 
 // ---------------------------------------------------------------- Gerätestimme
@@ -54,58 +54,19 @@ function deviceSpeak(text: string): Promise<void> {
   });
 }
 
-// ---------------------------------------------------------------- ElevenLabs
-
-/** Merkt sich Adressen bereits erzeugter Sätze für diesen Abend. */
-const urlCache = new Map<string, Promise<string | null>>();
-/** Nach einem harten Fehler (z. B. Guthaben alle) für diesen Abend nur noch Gerätestimme. */
-let elevenDisabled = false;
-
-function fetchUrl(sentence: string): Promise<string | null> {
-  const cached = urlCache.get(sentence);
-  if (cached) return cached;
-  const promise = (async () => {
-    if (elevenDisabled) return null;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(FUNCTION_URL, {
-        method: "POST",
-        headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ text: sentence, voice: VOICE }),
-        signal: controller.signal,
-      });
-      if (!res.ok) {
-        // Nicht eingerichtet, Guthaben alle oder Schlüssel ungültig: heute nicht mehr versuchen.
-        // Bei 429 (zu viele gleichzeitig) nur diesen Satz mit der Gerätestimme sprechen.
-        if (res.status === 503 || res.status === 401) elevenDisabled = true;
-        if (res.status === 502) {
-          const info = (await res.json().catch(() => ({}))) as { status?: number };
-          if (info.status === 401 || info.status === 402) elevenDisabled = true;
-        }
-        return null;
-      }
-      const data = (await res.json()) as { url?: string };
-      return data.url ?? null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  })();
-  urlCache.set(sentence, promise);
-  // Fehlschläge nicht dauerhaft merken.
-  promise.then((url) => url || urlCache.delete(sentence));
-  return promise;
-}
+// ---------------------------------------------------------------- Aufnahmen
 
 let current: HTMLAudioElement | null = null;
 let generation = 0;
 
-function playUrl(url: string, isCurrent: () => boolean): Promise<boolean> {
+function load(sentence: string): HTMLAudioElement {
+  const audio = new Audio(recordingPath(loadVoice(), sentence));
+  audio.preload = "auto";
+  return audio;
+}
+
+function play(audio: HTMLAudioElement): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!isCurrent()) return resolve(true);
-    const audio = new Audio(url);
     current = audio;
     audio.onended = () => resolve(true);
     audio.onerror = () => resolve(false);
@@ -120,22 +81,15 @@ export async function speak(text: string): Promise<boolean> {
   const myGeneration = ++generation;
   const isCurrent = () => generation === myGeneration;
   const sentences = splitSentences(text);
-  // Höchstens zwei Sätze gleichzeitig anfragen (Grenze des kostenlosen Kontos), dann der Reihe nach abspielen.
-  const urls: (Promise<string | null> | undefined)[] = [];
-  const request = (i: number) => {
-    if (i >= sentences.length || urls[i]) return;
-    urls[i] = fetchUrl(sentences[i]);
-  };
-  request(0);
-  request(1);
+  let next = sentences.length ? load(sentences[0]) : null;
   for (let i = 0; i < sentences.length; i++) {
+    const audio = next!;
+    // Den folgenden Satz schon laden, damit keine Lücke entsteht.
+    next = i + 1 < sentences.length ? load(sentences[i + 1]) : null;
+    const ok = await play(audio);
     if (!isCurrent()) return false;
-    request(i);
-    const url = await urls[i];
-    request(i + 2);
+    if (!ok) await deviceSpeak(sentences[i]);
     if (!isCurrent()) return false;
-    const ok = url ? await playUrl(url, isCurrent) : false;
-    if (!ok && isCurrent()) await deviceSpeak(sentences[i]);
   }
   return isCurrent();
 }

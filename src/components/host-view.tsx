@@ -5,6 +5,7 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { canJoin, createGame, minPlayers, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
+import { PHRASES } from "@/game/phrases";
 import { CATEGORY_LABELS, type Action, type GameState, type Player } from "@/game/types";
 import { optionLetter, toPrivateState, toPublicState, type PublicRound, type PublicState } from "@/game/views";
 import { formatEstimate } from "@/game/estimate";
@@ -12,7 +13,9 @@ import { CATEGORY_ORDER, QUESTIONS } from "@/game/questions";
 import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
 import { duckMusic, loadMusicOn, playMusic, preloadMusic, saveMusicOn, stopMusic } from "@/lib/music";
-import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
+import { createPhraseDeck } from "@/lib/phrase-deck";
+import { VOICES, type VoiceId } from "@/lib/config";
+import { loadVoice, saveVoice, speak, speechAvailable, stopSpeaking } from "@/lib/speech";
 import { CLIENT_ACTIONS, createTransport, type Message, type RoomTransport } from "@/transport";
 import { Intro } from "./intro";
 import { InvitePanel } from "./invite";
@@ -119,7 +122,8 @@ export function HostView() {
 function HostTable({ raum }: { raum: string }) {
   const { state, dispatch } = useHostGame(raum);
   const pub = useMemo(() => toPublicState(state), [state]);
-  const narration = useMemo(() => narrate(state), [state]);
+  const [pickPhrase] = useState(() => createPhraseDeck(localStorage));
+  const narration = useMemo(() => narrate(state, pickPhrase), [state, pickPhrase]);
   const [voiceOn, setVoiceOn] = useState(true);
   const [musicOn, setMusicOn] = useState(loadMusicOn);
   const [introOn, setIntroOn] = useState(false);
@@ -299,6 +303,7 @@ function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: A
               </Toggle>
             </div>
           </fieldset>
+          {speechAvailable() && <VoicePicker />}
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm text-white/60">Spiellänge</legend>
             <div className="flex gap-2">
@@ -340,6 +345,34 @@ function Lobby({ state, dispatch, onStart }: { state: GameState; dispatch: (a: A
         </div>
       </section>
     </div>
+  );
+}
+
+/** Ein Spruch aus dem Spiel, damit die Probe keine zusätzliche Aufnahme braucht. */
+const VOICE_SAMPLE = PHRASES.greeting[PHRASES.greeting.length - 1];
+
+/** Wählt die Stimme des Showmasters und spielt sie gleich zur Probe. */
+function VoicePicker() {
+  const [voice, setVoice] = useState(loadVoice);
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm text-white/60">Stimme des Showmasters</legend>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(VOICES) as VoiceId[]).map((id) => (
+          <Toggle
+            key={id}
+            active={voice === id}
+            onClick={() => {
+              saveVoice(id);
+              setVoice(id);
+              void speak(VOICE_SAMPLE);
+            }}
+          >
+            {VOICES[id]}
+          </Toggle>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -676,7 +709,7 @@ function MergePanel({ state, dispatch, onDone }: { state: GameState; dispatch: (
                     setNotice("Oh nein, die bleibt schön drin! Warum, sehen Sie gleich.");
                   } else {
                     dispatch({ type: "reject", optionId: o.id });
-                    setNotice("Weg damit! Diese Antwort hat die Jury nicht überlebt.");
+                    setNotice(PHRASES.rejected[rejected.length % PHRASES.rejected.length]);
                   }
                   return;
                 }

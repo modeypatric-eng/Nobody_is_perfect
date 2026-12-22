@@ -1,10 +1,8 @@
 import { computeRoundResult, leaders, totalRounds } from "./engine";
-import { PHRASES, type PhraseKey } from "./phrases";
+import { PHRASES, type PickPhrase } from "./phrases";
 import { CATEGORY_LABELS } from "./types";
-import { formatEstimate, rankEstimates } from "./estimate";
 import { getQuestion, isEstimate, isTrueFalse } from "./questions";
 import { hashString } from "./random";
-import { optionLetter } from "./views";
 import type { GameState } from "./types";
 
 export interface Narration {
@@ -12,43 +10,48 @@ export interface Narration {
   key: string;
   /** Spruch des Showmasters (wird angezeigt und gesprochen). */
   showmaster: string;
-  /** Vorgelesener Text (Frage, Antworten). Leer, wenn ein Mensch vorliest. */
+  /** Vorgelesene Frage. Leer, wenn ein Mensch vorliest. Die Antworten stehen nur auf dem Bildschirm. */
   read: string;
   /** Alles, was die Gerätestimme spricht, in der richtigen Reihenfolge. */
   speech: string;
-  /** Frage (und Antworten) ohne Spruch, zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
+  /** Frage zum Wiederholen. Leer, wenn es nichts zu wiederholen gibt. */
   repeat: string;
 }
 
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
-}
+/** Ohne Kartenstapel (z. B. in Tests) entscheidet nur der Auftritt. */
+const pickByMoment: PickPhrase = (key, moment) => PHRASES[key][hashString(moment) % PHRASES[key].length];
 
-function phrase(key: PhraseKey, seedKey: string, name = ""): string {
-  const list = PHRASES[key];
-  return list[hashString(seedKey) % list.length].replaceAll("{name}", name);
-}
+/** Mit Satzzeichen am Ende, damit jede Antwort ein eigener Satz (und eine eigene Aufnahme) bleibt. */
+const sentence = (text: string) => (/[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
+const quoted = (text: string) => (/[.!?…]$/.test(text.trim()) ? `„${text.trim()}“` : `„${text.trim()}“.`);
 
 /** Text für die Sprachausgabe: Auslassungspunkte werden zu Pausen, Tausenderpunkte fallen weg. */
 export function forSpeech(text: string): string {
   return text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
 }
 
-function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & { readFirst?: boolean } {
+function narrateParts(state: GameState, phrase: PickPhrase): Omit<Narration, "speech" | "repeat"> {
   const round = state.round;
-  const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? "?";
   const base = `${state.seed}:${state.phase}:${round?.number ?? 0}:${round?.revealStep ?? 0}`;
   const humanReads = Boolean(round?.readerId);
-  // Mit dieser Ansage weiß die Runde, wer gerade Spielleiter ist.
-  const callReader = round?.readerId ? ` Spielleiter ist jetzt ${name(round.readerId)}. Bitte lesen Sie die Frage laut vor.` : "";
+  const callReader = humanReads ? ` ${phrase("readerQuestion", base)}` : "";
 
   if (!round || state.phase === "lobby") return { key: base, showmaster: "", read: "" };
 
   const q = getQuestion(round.questionId);
   const tf = isTrueFalse(q);
   const category = q.subtitle ? `${CATEGORY_LABELS[q.category]}, ${q.subtitle}` : CATEGORY_LABELS[q.category];
-  const intro = round.number === 1 && !round.isTiebreak ? `${phrase("greeting", base)} ` : "";
+  const total = totalRounds(state);
+  const opening = round.isTiebreak
+    ? null
+    : round.number === 1
+      ? "greeting"
+      : state.roundIndex === total - 1
+        ? "lastQuestion"
+        : total >= 8 && state.roundIndex === total / 2
+          ? "halftime"
+          : null;
+  const intro = opening ? `${phrase(opening, base)} ` : "";
   const label = round.isTiebreak ? "Stechfrage" : `Frage ${round.number}`;
 
   switch (state.phase) {
@@ -74,57 +77,44 @@ function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & 
           read: humanReads ? "" : `${label}. Wahr oder falsch? ${q.prompt}`,
         };
       }
-      const options = (round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ");
       return {
         key: base,
-        showmaster: phrase("guessStart", base) + (round.readerId ? ` ${name(round.readerId)}, bitte lesen Sie jetzt alle Antworten vor.` : ""),
-        read: humanReads ? "" : `Die Antworten. ${options}.`,
+        showmaster: phrase("guessStart", base) + (humanReads ? ` ${phrase("readerAnswers", base)}` : ""),
+        // Bewusst nicht vorlesen: Erfundene Antworten lassen sich nicht vorab aufnehmen,
+        // und nur die echte zu sprechen, würde sie verraten.
+        read: "",
       };
     }
 
     case "reveal": {
       if (isEstimate(q)) {
-        const best = rankEstimates(q, round.estimates ?? {}).filter((e) => e.winner);
-        // Bei Gleichstand können die Besten darüber und darunter liegen, dann zählt nur der Name.
-        const same = best.every((e) => e.value === best[0].value);
-        const winners = best.length
-          ? `Am nächsten dran: ${joinNames(best.map((e) => name(e.playerId)))}${same ? ` mit ${formatEstimate(best[0].value, q.unit)}` : ""}.`
-          : phrase("noEstimates", base);
-        return { key: base, showmaster: `${phrase("truth", base)} ${q.answer}. ${winners}`, read: "" };
+        const comment = phrase(Object.keys(round.estimates ?? {}).length ? "bestEstimate" : "noEstimates", base);
+        return { key: base, showmaster: `${phrase("truth", base)} ${sentence(q.answer)} ${comment}`, read: "" };
       }
       if (round.revealStep === -1) {
         return {
           key: base,
-          showmaster: "Bevor ich auflöse: Bedeuten zwei Antworten dasselbe? Dann legen Sie sie jetzt zusammen.",
+          showmaster: phrase("merge", base),
           read: "",
         };
       }
       const option = round.options?.find((o) => o.id === round.revealOrder[round.revealStep]);
       if (!option) return { key: base, showmaster: "", read: "" };
-      const voters = Object.entries(round.votes)
-        .filter(([, v]) => v === option.id)
-        .map(([voter]) => name(voter));
       if (!option.isTruth) {
-        const authors = joinNames(option.authors.map(name));
-        const victims = voters.length ? ` Hereingefallen: ${joinNames(voters)}.` : "";
+        const victims = Object.values(round.votes).filter((v) => v === option.id).length;
         return {
           key: base,
-          showmaster: (voters.length ? phrase("fooled", base, authors) : phrase("nobodyFooled", base, authors)) + victims,
-          read: option.text,
-          readFirst: true,
+          showmaster: phrase(victims >= 3 ? "fooledMany" : victims ? "fooled" : "nobodyFooled", base),
+          read: "",
         };
       }
       const result = computeRoundResult(state);
       const correct = Object.values(result.perPlayer).some((r) => r.correct);
-      const extra = result.allCorrect
-        ? phrase("allCorrect", base)
-        : !correct
-          ? phrase("noneCorrect", base)
-          : `Richtig getippt: ${joinNames(voters)}.`;
-      const knew = round.knewTruth.length ? ` Gewusst hat es übrigens ${joinNames(round.knewTruth.map(name))}.` : "";
+      const extra = phrase(result.allCorrect ? "allCorrect" : correct ? "someCorrect" : "noneCorrect", base);
+      const knew = round.knewTruth.length ? ` ${phrase("knewTruth", base)}` : "";
       return {
         key: base,
-        showmaster: `${phrase("truth", base)} ${tf ? q.answer : `„${option.text}“`} ${extra}${knew}`,
+        showmaster: `${phrase("truth", base)} ${tf ? sentence(q.answer) : quoted(option.text)} ${extra}${knew}`,
         read: "",
       };
     }
@@ -132,40 +122,40 @@ function narrateParts(state: GameState): Omit<Narration, "speech" | "repeat"> & 
     case "scores": {
       const result = round.result;
       const isLast = state.roundIndex >= totalRounds(state) - 1;
-      const top = leaders(state.scores);
-      let text = "Der Zwischenstand.";
-      if (result && result.leadersAfter.length === 1 && result.leadersAfter.join() !== result.leadersBefore.join()) {
-        // Ohne bisherige Spitze gibt es keinen Führungswechsel, nur einen ersten Vorsprung.
-        const key = result.leadersBefore.length === 0 ? "firstLeader" : "leaderChange";
-        text = phrase(key, base, name(result.leadersAfter[0]));
+      const after = result?.leadersAfter ?? [];
+      const before = result?.leadersBefore ?? [];
+      const changed = after.join() !== before.join();
+      if (isLast && after.length > 1 && state.tiebreakPool.length > 0) {
+        return { key: base, showmaster: phrase("tiebreak", base), read: "" };
       }
-      if (isLast && top.length > 1 && state.tiebreakPool.length > 0) text += ` ${phrase("tiebreak", base)}`;
-      return { key: base, showmaster: text, read: "" };
+      // Ohne bisherige Spitze gibt es keinen Führungswechsel, nur einen ersten Vorsprung.
+      const key =
+        changed && after.length === 1
+          ? before.length === 0
+            ? "firstLeader"
+            : "leaderChange"
+          : changed && after.length > 1 && !isLast
+            ? "leaderTie"
+            : "standings";
+      return { key: base, showmaster: phrase(key, base), read: "" };
     }
 
     case "final": {
-      const top = leaders(state.scores);
-      if (!top.length) return { key: base, showmaster: "Das Spiel ist aus. Punkte gab es keine, Spaß hoffentlich schon.", read: "" };
-      const names = joinNames(top.map(name));
-      return { key: base, showmaster: phrase(top.length > 1 ? "finalShared" : "final", base, names), read: "" };
+      const top = leaders(state.scores).length;
+      return { key: base, showmaster: phrase(top === 0 ? "finalNoPoints" : top > 1 ? "finalShared" : "final", base), read: "" };
     }
   }
   return { key: base, showmaster: "", read: "" };
 }
 
-export function narrate(state: GameState): Narration {
-  const { readFirst, ...n } = narrateParts(state);
-  const parts = readFirst ? [n.read, n.showmaster] : [n.showmaster, n.read];
-  return { ...n, speech: forSpeech(parts.filter(Boolean).join(" ")), repeat: repeatText(state) };
+export function narrate(state: GameState, phrase: PickPhrase = pickByMoment): Narration {
+  const n = narrateParts(state, phrase);
+  return { ...n, speech: forSpeech([n.showmaster, n.read].filter(Boolean).join(" ")), repeat: repeatText(state, n.key, phrase) };
 }
 
-function repeatText(state: GameState): string {
+function repeatText(state: GameState, moment: string, phrase: PickPhrase): string {
   const round = state.round;
   if (!round || round.readerId || (state.phase !== "bluffing" && state.phase !== "guessing")) return "";
   const q = getQuestion(round.questionId);
-  const options =
-    state.phase === "guessing" && !isTrueFalse(q) && !isEstimate(q)
-      ? ` Die Antworten. ${(round.options ?? []).map((o, i) => `Antwort ${optionLetter(i)}: ${o.text}`).join(". ")}.`
-      : "";
-  return forSpeech(`Ich wiederhole die Frage. ${q.prompt}${options}`);
+  return forSpeech(`${phrase("repeat", moment)} ${q.prompt}`);
 }
