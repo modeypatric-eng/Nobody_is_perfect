@@ -12,11 +12,13 @@ export function Scoreboard({
   scores,
   result,
   highlightId,
+  correctLabel = "richtig getippt",
 }: {
   players: Player[];
   scores: Record<string, number>;
   result?: RoundResult | null;
   highlightId?: string;
+  correctLabel?: string;
 }) {
   const ranked = rankPlayers(players, scores);
   const max = Math.max(20, ...ranked.map((p) => scores[p.id] ?? 0));
@@ -30,7 +32,7 @@ export function Scoreboard({
         const rank = ranks[i];
         const r = result?.perPlayer[p.id];
         const details: string[] = [];
-        if (r?.correct) details.push("richtig getippt");
+        if (r?.correct) details.push(correctLabel);
         if (r?.knewTruth) details.push("gewusst");
         if (r?.fooled.length) details.push(`${r.fooled.map(name).join(", ")} reingelegt`);
         return (

@@ -1,7 +1,8 @@
 import { computeRoundResult, leaders, totalRounds } from "./engine";
 import { PHRASES, type PhraseKey } from "./phrases";
 import { CATEGORY_LABELS } from "./types";
-import { getQuestion, isTrueFalse } from "./questions";
+import { formatEstimate, rankEstimates } from "./estimate";
+import { getQuestion, isEstimate, isTrueFalse } from "./questions";
 import { hashString } from "./random";
 import { optionLetter } from "./views";
 import type { GameState } from "./types";
@@ -27,9 +28,9 @@ function phrase(key: PhraseKey, seedKey: string, name = ""): string {
   return list[hashString(seedKey) % list.length].replaceAll("{name}", name);
 }
 
-/** Text für die Sprachausgabe: Auslassungspunkte werden zu Pausen. */
+/** Text für die Sprachausgabe: Auslassungspunkte werden zu Pausen, Tausenderpunkte fallen weg. */
 export function forSpeech(text: string): string {
-  return text.replace(/[„“"]/g, "").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
+  return text.replace(/[„“"]/g, "").replace(/(\d)\.(?=\d{3}(?!\d))/g, "$1").replace(/…/g, " … ").replace(/\s+/g, " ").trim();
 }
 
 function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst?: boolean } {
@@ -55,6 +56,13 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
       };
 
     case "guessing": {
+      if (isEstimate(q)) {
+        return {
+          key: base,
+          showmaster: intro + phrase("estimateStart", base),
+          read: humanReads ? "" : `${label}. Schätzfrage. ${q.prompt}`,
+        };
+      }
       if (tf) {
         return {
           key: base,
@@ -71,6 +79,15 @@ function narrateParts(state: GameState): Omit<Narration, "speech"> & { readFirst
     }
 
     case "reveal": {
+      if (isEstimate(q)) {
+        const best = rankEstimates(q, round.estimates ?? {}).filter((e) => e.winner);
+        // Bei Gleichstand können die Besten darüber und darunter liegen, dann zählt nur der Name.
+        const same = best.every((e) => e.value === best[0].value);
+        const winners = best.length
+          ? `Am nächsten dran: ${joinNames(best.map((e) => name(e.playerId)))}${same ? ` mit ${formatEstimate(best[0].value, q.unit)}` : ""}.`
+          : phrase("noEstimates", base);
+        return { key: base, showmaster: `${phrase("truth", base)} ${q.answer}. ${winners}`, read: "" };
+      }
       if (round.revealStep === -1) {
         return {
           key: base,

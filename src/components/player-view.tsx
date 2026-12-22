@@ -5,6 +5,7 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ANIMALS, suggestAnimal } from "@/game/avatars";
 import { MAX_BLUFF_LENGTH, MAX_NAME_LENGTH } from "@/game/engine";
+import { formatEstimate, parseEstimate } from "@/game/estimate";
 import { CATEGORY_LABELS, type Action } from "@/game/types";
 import { optionLetter, type PrivateState, type PublicState } from "@/game/views";
 import { getPlayerId } from "@/lib/ids";
@@ -13,7 +14,7 @@ import { createTransport, type Message, type RoomTransport } from "@/transport";
 import { Scoreboard, rankPlayers } from "./scoreboard";
 import { Avatar, Button, CategoryBadge, Countdown, Loading } from "./ui";
 
-type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" | "returnBluff" }>;
+type PlayerAction = Extract<Action, { type: "join" | "bluff" | "guess" | "estimate" | "returnBluff" }>;
 
 function usePlayerGame(roomId: string) {
   const [playerId] = useState(() => getPlayerId(roomId));
@@ -248,6 +249,26 @@ function PlayerGame({
     );
   }
 
+  if (pub.phase === "guessing" && round.isEstimate) {
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        {priv?.isReader ? (
+          <ReaderCard priv={priv} estimating />
+        ) : priv?.canGuess ? (
+          <EstimateForm
+            key={round.number}
+            unit={round.unit}
+            mine={priv.myEstimate}
+            onSubmit={(value) => send({ type: "estimate", playerId, value })}
+          />
+        ) : (
+          <p className="text-white/70">Bitte warten …</p>
+        )}
+      </div>
+    );
+  }
+
   if (pub.phase === "guessing") {
     const options = round.options ?? [];
     return (
@@ -288,6 +309,23 @@ function PlayerGame({
           })}
         </ul>
         {priv?.myVote && <p className="text-center text-white/60">Getippt! Sie können bis zum Ende noch wechseln.</p>}
+      </div>
+    );
+  }
+
+  if (pub.phase === "reveal" && round.isEstimate) {
+    const mine = round.estimates?.find((e) => e.playerId === playerId);
+    return (
+      <div className="flex flex-col gap-4">
+        {header}
+        <p className="text-center text-white/70">👀 Schauen Sie auf den Spieltisch!</p>
+        {round.truth && (
+          <div className="rounded-2xl bg-emerald-500/25 p-4">
+            <p className="text-lg font-semibold">✅ {round.truth.answer}</p>
+            {mine && <p className="mt-1 text-sm text-white/80">Ihre Schätzung: {formatEstimate(mine.value, round.unit)}</p>}
+            {mine?.winner && <p className="mt-1 text-sm font-semibold">Am nächsten dran! 🎉 Das gibt einen Punkt.</p>}
+          </div>
+        )}
       </div>
     );
   }
@@ -333,7 +371,7 @@ function PlayerGame({
       <p className="text-center text-xl font-bold">
         {pub.phase === "final" ? (myRank === 1 ? "🏆 Gewonnen!" : `Endstand: Platz ${myRank}`) : `Sie sind auf Platz ${myRank}`}
       </p>
-      <Scoreboard players={pub.players} scores={pub.scores} result={round.result} highlightId={playerId} />
+      <Scoreboard players={pub.players} scores={pub.scores} result={round.result} highlightId={playerId} correctLabel={round.isEstimate ? "am nächsten dran" : undefined} />
     </div>
   );
 }
@@ -341,10 +379,12 @@ function PlayerGame({
 function ReaderCard({
   priv,
   guessing,
+  estimating,
   onReturn,
 }: {
   priv: PrivateState;
   guessing?: boolean;
+  estimating?: boolean;
   onReturn?: (authorId: string) => void;
 }) {
   return (
@@ -353,7 +393,9 @@ function ReaderCard({
       <p className="text-sm text-white/80">
         {guessing
           ? "Lesen Sie jetzt alle Antworten vom Spieltisch vor. Sie tippen in dieser Runde nicht."
-          : "Lesen Sie die Frage laut vor. Sie bluffen und tippen in dieser Runde nicht."}
+          : estimating
+            ? "Lesen Sie die Frage laut vor. Sie kennen die Lösung und schätzen in dieser Runde nicht mit."
+            : "Lesen Sie die Frage laut vor. Sie bluffen und tippen in dieser Runde nicht."}
       </p>
       {priv.readerAnswer && (
         <details className="rounded-xl bg-black/30 p-3">
@@ -389,6 +431,50 @@ function ReaderCard({
         </div>
       )}
     </div>
+  );
+}
+
+function EstimateForm({ unit, mine, onSubmit }: { unit?: string; mine: number | null; onSubmit: (value: number) => void }) {
+  const [text, setText] = useState("");
+  const value = parseEstimate(text);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value === null) return;
+        onSubmit(value);
+        setText("");
+      }}
+    >
+      {mine !== null && (
+        <div className="rounded-2xl bg-white/10 p-4">
+          <span className="text-sm text-white/60">Ihre Schätzung</span>
+          <p className="text-2xl font-bold">{formatEstimate(mine, unit)}</p>
+          <p className="mt-1 text-sm text-white/60">Sie können sie noch ändern, bis alle geschätzt haben.</p>
+        </div>
+      )}
+      <label className="text-white/70" htmlFor="estimate">
+        {mine === null ? "Was schätzen Sie?" : "Neue Schätzung:"}
+      </label>
+      <div className="flex items-center gap-3">
+        <input
+          id="estimate"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          inputMode="decimal"
+          autoComplete="off"
+          maxLength={20}
+          autoFocus
+          className="min-w-0 flex-1 rounded-2xl bg-white/10 px-4 py-3 text-2xl font-bold outline-none ring-amber-300 focus:ring-2"
+        />
+        <span className="text-white/80">{unit ?? "Jahreszahl"}</span>
+      </div>
+      {text.trim() !== "" && value === null && <p className="text-sm text-amber-200">Bitte nur eine Zahl eingeben.</p>}
+      <Button type="submit" disabled={value === null}>
+        {mine === null ? "Schätzung abgeben" : "Schätzung ändern"}
+      </Button>
+    </form>
   );
 }
 

@@ -1,9 +1,10 @@
-export type Category = "kuriositaeten" | "begriffe" | "wahrfalsch";
+export type Category = "kuriositaeten" | "begriffe" | "wahrfalsch" | "schaetzfragen";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   kuriositaeten: "Kuriositäten",
   begriffe: "Begriffe",
   wahrfalsch: "Wahr oder falsch",
+  schaetzfragen: "Schätzfragen",
 };
 
 export interface Source {
@@ -21,6 +22,10 @@ export interface Question {
   answer: string;
   /** Nur bei Wahr/Falsch: Ist die Aussage wahr? */
   isTrue?: boolean;
+  /** Nur bei Schätzfragen: die richtige Zahl. */
+  value?: number;
+  /** Nur bei Schätzfragen, z. B. „Stufen“. Fehlt bei Jahreszahlen. */
+  unit?: string;
   source: Source;
 }
 
@@ -34,7 +39,7 @@ export type ReaderMode = "computer" | "mensch";
 
 export interface Settings {
   readerMode: ReaderMode;
-  /** Anzahl Fragen pro Kategorie (1 = kurzes Spiel, 4 = volles Spiel mit 12 Fragen). */
+  /** Anzahl Fragen pro Kategorie (1 = kurzes Spiel, 4 = volles Spiel mit 16 Fragen). */
   perCategory: number;
   bluffSeconds: number;
   guessSeconds: number;
@@ -62,6 +67,8 @@ export interface Round {
   knewTruth: string[];
   options: AnswerOption[] | null;
   votes: Record<string, string>;
+  /** Nur bei Schätzfragen: Schätzung je Spieler. */
+  estimates?: Record<string, number>;
   /** Zeitpunkt (ms), zu dem die laufende Phase endet. */
   deadline: number | null;
   /** Reihenfolge der Auflösung (Options-IDs, Wahrheit zuletzt). */
@@ -113,6 +120,7 @@ export type Action =
   | { type: "start"; now: number; asked?: string[] }
   | { type: "bluff"; playerId: string; text: string }
   | { type: "guess"; playerId: string; optionId: string }
+  | { type: "estimate"; playerId: string; value: number }
   | { type: "returnBluff"; playerId: string; authorId: string }
   | { type: "merge"; sourceId: string; targetId: string }
   | { type: "reject"; optionId: string }

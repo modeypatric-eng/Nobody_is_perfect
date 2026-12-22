@@ -5,9 +5,10 @@ import { browser } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { MIN_PLAYERS, canJoin, createGame, reduce, restoreGame, validateName } from "@/game/engine";
 import { narrate } from "@/game/narration";
-import { CATEGORY_LABELS, type Action, type GameState } from "@/game/types";
-import { optionLetter, toPrivateState, toPublicState, type PublicState } from "@/game/views";
-import { QUESTIONS } from "@/game/questions";
+import { CATEGORY_LABELS, type Action, type GameState, type Player } from "@/game/types";
+import { optionLetter, toPrivateState, toPublicState, type PublicRound, type PublicState } from "@/game/views";
+import { formatEstimate } from "@/game/estimate";
+import { CATEGORY_ORDER, QUESTIONS } from "@/game/questions";
 import { forgetAsked, loadAsked, rememberAsked } from "@/lib/asked";
 import { randomSeed } from "@/lib/ids";
 import { speak, speechAvailable, stopSpeaking } from "@/lib/speech";
@@ -225,10 +226,10 @@ function Lobby({ state, dispatch }: { state: GameState; dispatch: (a: Action) =>
             <legend className="mb-2 text-sm text-white/60">Spiellänge</legend>
             <div className="flex gap-2">
               <Toggle active={perCategory === 1} onClick={() => dispatch({ type: "settings", settings: { perCategory: 1 } })}>
-                Kurz (3 Fragen)
+                Kurz ({CATEGORY_ORDER.length} Fragen)
               </Toggle>
               <Toggle active={perCategory === 4} onClick={() => dispatch({ type: "settings", settings: { perCategory: 4 } })}>
-                Ganz (12 Fragen)
+                Ganz ({4 * CATEGORY_ORDER.length} Fragen)
               </Toggle>
             </div>
           </fieldset>
@@ -353,10 +354,11 @@ function RoundView({
         </section>
       )}
 
-      {pub.phase === "guessing" && round.options && (
+      {pub.phase === "guessing" && (round.options || round.isEstimate) && (
         <section className="flex flex-col gap-4">
+          {round.isEstimate && <p className="text-white/70">Alle tippen jetzt auf ihrem Gerät eine Zahl. Wer am nächsten dran ist, bekommt einen Punkt.</p>}
           <ol className="grid gap-3 md:grid-cols-2">
-            {round.options.map((o, i) => (
+            {round.options?.map((o, i) => (
               <li key={o.id} className="flex gap-3 rounded-2xl bg-white/10 p-4 text-xl">
                 <span className="font-black text-amber-300">{optionLetter(i)}</span>
                 <span>{o.text}</span>
@@ -380,7 +382,9 @@ function RoundView({
         <MergePanel state={state} dispatch={dispatch} onDone={onAdvance} />
       )}
 
-      {pub.phase === "reveal" && round.revealStep >= 0 && (
+      {pub.phase === "reveal" && round.isEstimate && <EstimateReveal round={round} players={players} onAdvance={onAdvance} />}
+
+      {pub.phase === "reveal" && !round.isEstimate && round.revealStep >= 0 && (
         <section className="flex flex-col gap-4">
           {round.revealed.map((item, i) => {
             const current = i === round.revealed.length - 1;
@@ -448,13 +452,57 @@ function RoundView({
       {pub.phase === "scores" && (
         <section className="flex flex-col gap-4">
           <h2 className="text-xl font-bold">Punktestand</h2>
-          <Scoreboard players={players} scores={pub.scores} result={round.result} />
+          <Scoreboard players={players} scores={pub.scores} result={round.result} correctLabel={round.isEstimate ? "am nächsten dran" : undefined} />
           <div>
             <Button onClick={onAdvance}>Weiter</Button>
           </div>
         </section>
       )}
     </div>
+  );
+}
+
+function EstimateReveal({ round, players, onAdvance }: { round: PublicRound; players: Player[]; onAdvance: () => void }) {
+  const estimates = round.estimates ?? [];
+  return (
+    <section className="flex flex-col gap-4">
+      {round.truth && (
+        <div className="rounded-2xl bg-emerald-500/25 p-5 ring-2 ring-emerald-300">
+          <p className="text-3xl font-semibold">✅ {round.truth.answer}</p>
+          <a
+            href={round.truth.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 inline-block text-sm text-emerald-200 underline"
+          >
+            Quelle: {round.truth.source.label}
+          </a>
+        </div>
+      )}
+      {estimates.length === 0 && <p className="text-white/70">Niemand hat geschätzt.</p>}
+      <ol className="flex flex-col gap-2">
+        {estimates.map((e) => {
+          const player = players.find((p) => p.id === e.playerId);
+          if (!player) return null;
+          return (
+            <li
+              key={e.playerId}
+              className={`flex items-center gap-3 rounded-2xl p-3 ${e.winner ? "bg-amber-400/20 ring-2 ring-amber-300" : "bg-white/5"}`}
+            >
+              <Avatar emoji={player.avatar} size="sm" />
+              <span className="flex-1 font-semibold">
+                {player.name}
+                {e.winner && <span className="ml-2 text-sm text-amber-200">am nächsten dran, +1</span>}
+              </span>
+              <span className="text-xl font-bold tabular-nums">{formatEstimate(e.value, round.unit)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div>
+        <Button onClick={onAdvance}>Gleich kommt der Punktestand … jetzt zeigen</Button>
+      </div>
+    </section>
   );
 }
 
